@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { einzaehlKlicks, type BegleitKlick, type BegleitTon } from '@/domain/begleitung';
 import type { Stimmung } from '@/domain/ueben';
 import { klangPuffer, useBeimVerlassen, verwerfen, wachHalten, wiedergabeSitzung } from './klang';
-import { klangSpielen, klingend } from './klavier';
+import { klangSpielen, klavierBereit, klavierBus, klavierVorbereiten, klingend } from './klavier';
 import { useMetronom } from './MetronomKontext';
 import { useStimmgeraetApi } from './StimmgeraetKontext';
 
@@ -32,7 +32,13 @@ interface Lauf {
   naechster: number; takt: number; einzaehler: boolean; ende: number | null;
   schlange: { zeit: number; takt: number }[]; o: BegleitStart; freigeben: (() => void) | null;
   puffer: Map<string, AudioBuffer>;
+  /** Bis dahin (Audio-Uhr) auf die Klavier-Aufnahmen warten; null: geht los. */
+  wartenBis: number | null;
 }
+
+// Klingende Frequenzen der Klavier-Töne (ohne Bass) einer Begleitung.
+const klavierFrequenzen = (o: Pick<BegleitStart, 'takte' | 'stimmung'>, a: number) =>
+  o.takte.flatMap((t) => t.filter((x) => x.stimme !== 'bass').map((x) => klingend(x.midi, o.stimmung, a)));
 
 export function useBegleiter() {
   const metro = useMetronom();
@@ -63,6 +69,12 @@ export function useBegleiter() {
     if (!l) return;
     const { ctx, o } = l;
     const e = einst.current;
+    // Das allererste Mal: kurz auf die Klavier-Aufnahmen warten, dann geht es los.
+    if (l.wartenBis !== null) {
+      if (!klavierBereit(klavierFrequenzen(o, e.a)) && ctx.currentTime < l.wartenBis) return;
+      l.wartenBis = null;
+      l.naechster = Math.max(l.naechster, ctx.currentTime + 0.1);
+    }
     l.master.gain.setTargetAtTime(Math.max(0.05, e.laut), ctx.currentTime, 0.02);
     l.klick.gain.setTargetAtTime(Math.max(0.05, e.laut) * 0.55, ctx.currentTime, 0.02);
     // Klick-Klänge je Klang einmal erzeugen (der Klang des Metronoms kann wechseln).
@@ -111,13 +123,15 @@ export function useBegleiter() {
     wiedergabeSitzung();
     const ctx = new AudioContext({ latencyHint: 'interactive' });
     ctx.resume().catch(() => { /* egal — geplant wird auf der Audio-Uhr */ });
-    const master = ctx.createGain(), klick = ctx.createGain();
-    master.connect(ctx.destination); klick.connect(ctx.destination);
-    master.gain.value = Math.max(0.05, einst.current.laut);
+    const master = klavierBus(ctx, einst.current.laut), klick = ctx.createGain();
+    klick.connect(ctx.destination);
     klick.gain.value = Math.max(0.05, einst.current.laut) * 0.55;
+    const frequenzen = klavierFrequenzen(o, einst.current.a);
+    void klavierVorbereiten(frequenzen);
     const l: Lauf = {
       ctx, master, klick, timer: 0, raf: 0, naechster: ctx.currentTime + 0.1, takt: Math.max(0, Math.min(ab, o.takte.length - 1)),
       einzaehler: o.einzaehlen, ende: null, schlange: [], o, freigeben: null, puffer: new Map(),
+      wartenBis: klavierBereit(frequenzen) ? null : ctx.currentTime + 0.8,
     };
     lauf.current = l;
     // Anzeige folgt der Audio-Uhr.
@@ -140,7 +154,9 @@ export function useBegleiter() {
   // Neue Töne (anderer Stil, andere Linie), während es läuft: ab dem nächsten Takt.
   const tauschen = useCallback((o: Pick<BegleitStart, 'takte' | 'klicks'>) => {
     const l = lauf.current;
-    if (l) l.o = { ...l.o, ...o };
+    if (!l) return;
+    l.o = { ...l.o, ...o };
+    void klavierVorbereiten(klavierFrequenzen(l.o, einst.current.a));
   }, []);
 
   useBeimVerlassen(stoppen);

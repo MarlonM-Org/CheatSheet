@@ -4,12 +4,12 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   antwortKlaenge, antwortName, bewerten, frageKlaenge, HOER_STANDARD, HOER_UEBUNGEN, hoerEinstellungLesen, optionen, RICHTUNGEN, rundeErzeugen,
-  STUFEN_HINWEIS, stufenAnzahl, UEBUNG_NAMEN, wiedergabeText, type Frage, type HoerEinstellung, type HoerUebungId, type Richtung,
+  STUFEN_HINWEIS, stufenAnzahl, TIEFSTER, UEBUNG_NAMEN, wiedergabeText, type Frage, type HoerEinstellung, type HoerUebungId, type Richtung,
 } from '@/domain/hoerquiz';
 import { gespeichert, speichern } from './klang';
 import { LautsprecherSchalter } from './lautsprecher';
 import { skillErgebnis, skillFuerHoerUebung } from './skillspeicher';
-import { vorspielen, type Vorspiel } from './klavier';
+import { klavierVorladen, vorspielen, type Vorspiel } from './klavier';
 import { useMetronom } from './MetronomKontext';
 import { useStimmgeraetApi } from './StimmgeraetKontext';
 import { useDialogFokus, useEscape } from './tasten';
@@ -59,6 +59,8 @@ export function HoerUebungBlatt({ uebung, schliessen, beiErgebnis }: {
 
   const stopp = () => { vorspiel.current?.stopp(); vorspiel.current = null; };
   useEffect(() => () => stopp(), []);
+  // Klavier-Aufnahmen schon beim Öffnen holen: tiefster Ton bis eine Oktave darüber (weitester Abstand).
+  useEffect(() => { klavierVorladen(TIEFSTER.von, TIEFSTER.bis + 12, stimm.stimmung, stimm.kammerton); }, [stimm.stimmung, stimm.kammerton]);
   const spielen = useCallback((k: readonly Klang[]) => {
     stopp();
     vorspiel.current = vorspielen(k, klang.current.st, klang.current.a, klang.current.laut);

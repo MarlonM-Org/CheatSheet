@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { OHR_STANDARD, type OhrEinstellung } from '@/domain/einstellungen';
 import {
-  bewerten, empfehlung, GRUNDTOENE, hinweis, nachbarStufe, naechsterGrundton, phraseErzeugen, phraseKlaenge,
+  bewerten, empfehlung, GRUNDTOENE, hinweis, UMFANG, nachbarStufe, naechsterGrundton, phraseErzeugen, phraseKlaenge,
   rundeMerken, STUFEN, vorlaufFuerRunde, stufeFinden, tonBezeichnung, verlaufLesen, zufall, type Ergebnis, type Phrase, type Runde, type StufenId,
 } from '@/domain/gehoer';
 import { segmentieren, segmentOptionen, type Raster } from '@/domain/notation';
@@ -12,7 +12,7 @@ import { GriffeBlatt } from './Griffe';
 import { LautsprecherSchalter } from './lautsprecher';
 import { gespeichert, speichern } from './klang';
 import { SKILLS_GEAENDERT, skillErgebnis, skillFuerOhrStufe } from './skillspeicher';
-import { vorspielen, type Vorspiel } from './klavier';
+import { klavierVorladen, vorspielen, type Vorspiel } from './klavier';
 import { useMetronom } from './MetronomKontext';
 import { useMikrofonSpur } from './mikrofonspur';
 import { useStimmgeraetApi } from './StimmgeraetKontext';
@@ -99,6 +99,8 @@ export function OhrTrainerBlatt({ schliessen, stufe: anfangsStufe }: { schliesse
   const setEin = (neu: Partial<OhrEinstellung>) => { const e = { ...ein, ...neu }; setEinRoh(e); speichern(EINSTELLUNG, e); };
   const anhoerenStopp = () => { vorspiel.current?.stopp(); vorspiel.current = null; };
   useEffect(() => () => anhoerenStopp(), []);
+  // Klavier-Aufnahmen für den Tonraum schon beim Öffnen holen — die erste Phrase klingt dann gleich echt.
+  useEffect(() => { klavierVorladen(UMFANG.von, UMFANG.bis, stimm.stimmung, stimm.kammerton); }, [stimm.stimmung, stimm.kammerton]);
   // Eine vorgegebene Stufe gilt auch fürs nächste Öffnen über die Bibliothek.
   useEffect(() => { if (anfangsStufe) speichern(EINSTELLUNG, { ...gespeichert<OhrEinstellung>(EINSTELLUNG, OHR_STANDARD), stufe: anfangsStufe }); }, [anfangsStufe]);
 

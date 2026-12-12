@@ -66,3 +66,11 @@ Vor jedem Push: `npm run typecheck && npm run lint && npm test && npm run build`
 - Anforderungen und Planung: [ROADMAP.md](ROADMAP.md)
 - Technik (Deploy, Offline, Sicherung): [docs/technik.md](docs/technik.md)
 - Datenmodell (Gerätespeicher, Sicherungsformat): [docs/datenmodell.md](docs/datenmodell.md)
+
+## Klänge
+
+Das Klavier sind Aufnahmen des **Salamander Grand Piano V3** von Alexander Holm
+(<https://archive.org/details/SalamanderGrandPianoV3>), Lizenz
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), in der Fassung von
+[@tonejs/piano](https://github.com/tambien/Piano) — gekürzt, im Pegel angeglichen
+und neu kodiert von `scripts/klavier-samples.mjs` (Hinweis auch in `public/klavier/LIZENZ.txt`).
