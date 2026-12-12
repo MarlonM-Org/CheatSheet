@@ -234,6 +234,14 @@ describe('musicXmlLesen', () => {
     expect(zurueck.raster).toMatchObject({ zaehler: 3, nenner: 4, feinheit: BLATT });
     expect(aufsBlattStimmen(zurueck.stimmen, zurueck.raster.feinheit, zurueck.raster)).toEqual(blatt);
   });
+  it('eigene Taktarten (D-09): 17/8 gilt, 11/32 kennt das Notenblatt nicht', () => {
+    const lang = musicXmlLesen(partitur([attr({ teiler: 2, z: 17, n: 8 }) + note('C', 5, 8) + note('D', 5, 8) + note('E', 5, 1)]));
+    expect(lang.gelesen.raster).toMatchObject({ zaehler: 17, nenner: 8 });
+    expect(lang.hinweise.some((h) => h.includes('kennt das Notenblatt nicht'))).toBe(false);
+    const kurz = musicXmlLesen(partitur([attr({ teiler: 8, z: 11, n: 32 }) + note('C', 5, 11)]));
+    expect(kurz.gelesen.raster).toMatchObject({ zaehler: 4, nenner: 4 });
+    expect(kurz.hinweise).toContain('Die Taktart 11/32 kennt das Notenblatt nicht — 4/4 angenommen.');
+  });
 });
 
 // Eine ZIP-Datei bauen (ohne Prüfsummen — der Leser prüft sie nicht).

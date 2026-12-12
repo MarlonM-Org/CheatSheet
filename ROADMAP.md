@@ -156,6 +156,7 @@ oder iPad. Vorher auf jedem Gerät eine Sicherung erstellen.
   - Lautstärke wie das Metronom, gebundene Noten verschmelzen, Pausen still, grüne Note läuft mit, Stimmung/Kammerton stimmen (in B klingt c als B♭).
   - App-Wechsel oder Dialog schließen während des Vorspielens: Ton stoppt, kein hängender Kontext, nächster Start geht.
 - G-04 (Klang, 2026-12-12) · Klavier aus Aufnahmen statt erzeugt: Salamander Grand Piano V3 (Alexander Holm, CC BY 3.0), je kleine Terz eine Taste A0–C8 in `public/klavier/` (1,5 MB, Vorab-Cache, aufbereitet von `scripts/klavier-samples.mjs`), dazwischen umgestimmt (`klavierklang.ts` getestet). Alles über einen Bus mit etwas Raum und Begrenzer (`klavierBus`). Wunsch Marlon: „synthetisch und eklig“, tiefe Akkorde „beißen sich“ — Ursache war Übersteuern (je Ton zwei volle Oszillatoren, tiefe Töne angehoben: Akkorde bis 2,4-fach über Vollaussteuerung, offline in Chromium gemessen; neu höchstens 0,8). Fehlt eine Aufnahme (allererstes Laden), klingt der erzeugte Ton, jetzt ohne Übersteuern. Bass der Begleitung etwas leiser (Begrenzer hebt ihn an). Nur im Browser gerendert, nie auf dem Gerät.
+- D-09 · Eigene Taktart (oben 1–64, unten Ganze bis 32stel), acht Klick-Klänge, Akzent je Klick (auch jedes „und“) · `takt.ts`, `swing.ts`, `taktgeber.ts` und die Klänge getestet, im Browser (iPhone-Größe, 360 px) durchgeklickt: Widget, volles Metronom, Einspielen. Wie die Klänge auf dem Gerät klingen, zeigt nur das Gerät. Prüfen: Checkliste in D-09.
   - Ohr-Trainer, Hör-Übungen (Dreiklänge, Septakkorde in tiefer Lage), Notenblatt, Griffe, Jam-Karte: klingt es nach Klavier, nichts verzerrt? Lautstärke wie vorher?
   - Allererstes Öffnen ohne Netz und frisch installiert: kurze Verzögerung beim ersten Ton, dann Klavier; kein Absturz bei wenig Speicher (je Taste ~1 MB dekodiert).
   - Begleitung: Verhältnis Bass/Klavier/Klick; Ohr-Trainer: Nachhall stört die Erkennung der Antwort nicht.
@@ -755,6 +756,56 @@ Geräte-Erkennung (2026-11-19): WebKit `MediaDevices.cpp`
 ## D — Metronom
 
 *(D-01…D-07 erledigt, siehe unten.)*
+
+### D-09 · Eigene Taktart, Klick-Klänge, Akzent je Klick — umgesetzt 2026-12-12, zu prüfen
+
+Wunsch Marlon (2026-12-12): „Bei Metronom und überall, wo Taktarten
+vorkommen, eine Custom-Option … oben und unten die Zahlen selber definieren,
+11 Achtel, 34 Sechzehntel … oben Freifeld und unten ganze, halbe, Viertel,
+Achtel, Sechzehntel, 32.“ Und: „den Klick-Sound vom Metronom einstellen …
+typische Click-Sounds von DAWs, Ableton, Logic, Pro Tools … pro Achtel, wo
+man einen Akzent haben möchte.“
+
+**Gebaut:**
+- *Eigene Taktart.* Zähler 1–64 (`ZAEHLER_MAX`), Nenner 1, 2, 4, 8, 16, 32
+  (`NENNER`). Im vollen Metronom: Zähler antippen und eintippen (wie das
+  Tempo), Nenner mit −/+ bis zur Ganzen und zur 32stel; in der Schnellwahl
+  ein Knopf „Eigene…“, der eine eigene Taktart zeigt („Eigene: 11/8“). Im
+  Widget klappt „Eigene…“ ein Feld auf (Schläge frei, Notenwert als Knöpfe,
+  „Übernehmen“); unten angedockt klappt es nach oben auf.
+- *Überall, wo Taktarten vorkommen:* Einspielen/Schreiben hat dasselbe Feld,
+  beschränkt auf das, was das Notenblatt setzen kann (`taktartInNoten`: der
+  Takt muss in Sechzehnteln aufgehen — 34/32 ja, 11/32 nein). Startet das
+  Metronom in einer Taktart, die das Blatt nicht kann, beginnt das Blatt in
+  4/4. MusicXML-Import nimmt jetzt alles, was das Blatt kann (vorher höchstens
+  16 Schläge). Die Erkennung rundet nur auf Einteilungen, die im Takt
+  aufgehen (7/16 nicht in Achteln).
+- *Klänge:* Holzblock, Klick, Glocke wie bisher, dazu Piep (Sinus, à la Pro
+  Tools), Tick (kurz, digital, à la Ableton), Sticks (Rimshot, à la Logic),
+  Kuhglocke (wie vom Drumcomputer), Drums (Kick auf der Eins, sonst Hi-Hat).
+  Alle selbst erzeugt, keine Aufnahmen aus den DAWs; auf gleiche Lautheit
+  gebracht (erste 30 ms gemessen), keine Spitze über 1. Antippen spielt den
+  Klang kurz an (eins und zwei und), solange das Metronom steht.
+- *Akzent je Klick:* vier Stufen — betont, normal, leise, stumm. Die großen
+  Punkte sind die Schläge, darunter je Zwischenklick (Unterteilung oder
+  hörbare Achtel) ein kleiner Punkt, einzeln einstellbar. Ein stummer Schlag
+  schweigt samt Zwischenklicks, außer einer ist eigens eingestellt — so
+  klickt etwa nur das „und“. Neue Teilung: das „und“ bleibt das „und“
+  (`zwischenUmrechnen`). „Nur 2 und 4“ schweigt weiter den ganzen Schlag.
+- Nebenbei: Escape im Einspielen-Dialog schloss die Bibliothek dahinter mit.
+
+**Prüfen (auf dem Gerät):**
+- [ ] 11/8 und 34/16 eintippen: klickt es so, wie es soll? Stimmen „je Achtel“
+      und die Tempo-Anzeige?
+- [ ] Klänge über Lautsprecher und Kopfhörer: hört man jeden im Ensemble,
+      ist keiner deutlich lauter oder leiser als die anderen? Piep, Tick und
+      Sticks: nah genug an dem, was du aus den DAWs kennst?
+- [ ] Achtel-Unterteilung, nur die „und“s klicken lassen (Schläge stumm,
+      kleine Punkte auf normal): läuft die Anzeige mit?
+- [ ] Widget unten angedockt und schwebend, breit und schmal: „Eigene…“
+      klappt ins Bild, die Tastatur deckt nichts Wichtiges zu?
+- [ ] Schreiben in 11/8, 5/4, 3/1 und 34/32: Palette, Pausen und Balken
+      sauber? Als Stück speichern und wieder öffnen.
 
 ### D-08 · Metronom im Hintergrund und mit anderen Apps — umgesetzt 2026-11-19, zu prüfen
 

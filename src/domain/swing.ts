@@ -52,6 +52,60 @@ export const schlagKlingt = (zaehler: number, nenner: Nenner, schlag: number, zw
   !zweiVier || !zweiVierMoeglich(zaehler, nenner) || schlag % 2 === 1;
 
 export type KlickArt = 'betont' | 'normal' | 'unter';
+
+// ── Akzent je Klick (D-09) ──
+// Die Schläge haben ihre Akzente (`akzente`, je Taktpunkt). Die Klicks
+// dazwischen (Unterteilung, hörbare Achtel) klingen leise — außer man stellt
+// einen eigens ein (Wunsch Marlon 2026-12-12: „pro Achtel, wo man einen Akzent
+// haben möchte“): `zwischen` hält nur die eingestellten, Schlüssel „Schlag.Teil“.
+// Ein stumm gestellter Schlag schweigt samt seinen Zwischenklicks, solange die
+// nicht eigens eingestellt sind — so lässt sich auch nur das „und“ klicken.
+export type Zwischen = Readonly<Record<string, Akzent>>;
+export const zwischenSchluessel = (schlag: number, sub: number) => `${schlag}.${sub}`;
+
+// Antippen: betont → normal → leise → stumm → betont.
+const REIHE: readonly Akzent[] = ['betont', 'normal', 'leise', 'stumm'];
+export const naechsterAkzent = (a: Akzent): Akzent => REIHE[(REIHE.indexOf(a) + 1) % REIHE.length];
+
+const klickArt = (a: Akzent): KlickArt | null => (a === 'betont' ? 'betont' : a === 'normal' ? 'normal' : a === 'leise' ? 'unter' : null);
+
+// Akzent eines Zwischenklicks: eingestellt oder leise (stumm unter einem stummen Schlag).
+export const zwischenAkzent = (zwischen: Zwischen, schlag: number, sub: number, schlagAkzent: Akzent): Akzent =>
+  zwischen[zwischenSchluessel(schlag, sub)] ?? (schlagAkzent === 'stumm' ? 'stumm' : 'leise');
+
+// Einen Zwischenklick weiterschalten; zurück bei „leise“ (dem Standard) fällt der Eintrag weg.
+export function zwischenWeiter(zwischen: Zwischen, schlag: number, sub: number, schlagAkzent: Akzent): Record<string, Akzent> {
+  const neu = { ...zwischen };
+  const k = zwischenSchluessel(schlag, sub);
+  const wert = naechsterAkzent(zwischenAkzent(zwischen, schlag, sub, schlagAkzent));
+  if (wert === (schlagAkzent === 'stumm' ? 'stumm' : 'leise')) delete neu[k]; else neu[k] = wert;
+  return neu;
+}
+
+// Nach einem Wechsel der Taktart: Einstellungen jenseits des Takts fallen weg.
+export function zwischenKuerzen(zwischen: Zwischen, zaehler: number): Record<string, Akzent> {
+  const neu: Record<string, Akzent> = {};
+  for (const [k, v] of Object.entries(zwischen)) if (Number(k.split('.')[0]) < zaehler) neu[k] = v;
+  return neu;
+}
+
+// Wie viele Teile ein Taktpunkt gerade hat (Unterteilung oder hörbare Achtel).
+export const teileJeSchlag = (zaehler: number, nenner: Nenner, unter: number, swing: Swing): number =>
+  swing.achtel && swingMoeglich(zaehler, nenner) ? 2 : Math.max(1, unter);
+
+// Neue Teilung (Achtel → Sechzehntel …): ein eingestellter Zwischenklick
+// bleibt an seiner Stelle im Schlag, wenn es sie noch gibt (das „und“ ist in
+// Sechzehnteln der dritte Teil), sonst fällt er weg.
+export function zwischenUmrechnen(zwischen: Zwischen, alteTeile: number, neueTeile: number): Record<string, Akzent> {
+  if (alteTeile === neueTeile) return { ...zwischen };
+  const neu: Record<string, Akzent> = {};
+  for (const [k, v] of Object.entries(zwischen)) {
+    const [schlag, sub] = k.split('.').map(Number);
+    const ziel = (sub * neueTeile) / alteTeile;
+    if (Number.isInteger(ziel) && ziel > 0 && ziel < neueTeile) neu[zwischenSchluessel(schlag, ziel)] = v;
+  }
+  return neu;
+}
 export interface Klick {
   schlag: number; sub: number;
   /** Zeit ab Taktanfang in Puls. */
@@ -60,21 +114,21 @@ export interface Klick {
   art: KlickArt | null;
 }
 
-// Alle Klicks eines Takts in Reihenfolge. `akzente` je Taktpunkt (fehlt einer: normal).
-export function taktKlicks(zaehler: number, nenner: Nenner, unter: number, akzente: readonly Akzent[], swing: Swing): Klick[] {
+// Alle Klicks eines Takts in Reihenfolge. `akzente` je Taktpunkt (fehlt
+// einer: normal), `zwischen` die eigens eingestellten Zwischenklicks.
+// „Nur 2 und 4“ schweigt den ganzen Schlag, auch eingestellte Zwischenklicks.
+export function taktKlicks(zaehler: number, nenner: Nenner, unter: number, akzente: readonly Akzent[], swing: Swing, zwischen: Zwischen = {}): Klick[] {
   const e = einheitenJeSchlag(zaehler, nenner);
   const geschwungen = swing.achtel && swingMoeglich(zaehler, nenner);
-  const teile = geschwungen ? 2 : Math.max(1, unter);
+  const teile = teileJeSchlag(zaehler, nenner, unter, swing);
   const liste: Klick[] = [];
   for (let schlag = 0; schlag < zaehler; schlag++) {
     const akzent = akzente[schlag] ?? 'normal';
-    const klingt = akzent !== 'stumm' && schlagKlingt(zaehler, nenner, schlag, swing.zweiVier);
+    const zweiVierStill = !schlagKlingt(zaehler, nenner, schlag, swing.zweiVier);
     for (let sub = 0; sub < teile; sub++) {
       const bruch = geschwungen ? (sub === 0 ? 0 : swing.anteil / 100) : sub / teile;
-      liste.push({
-        schlag, sub, versatz: (schlag + bruch) / e,
-        art: !klingt ? null : sub > 0 ? 'unter' : akzent === 'betont' ? 'betont' : 'normal',
-      });
+      const a = sub === 0 ? akzent : zwischenAkzent(zwischen, schlag, sub, akzent);
+      liste.push({ schlag, sub, versatz: (schlag + bruch) / e, art: zweiVierStill ? null : klickArt(a) });
     }
   }
   return liste;

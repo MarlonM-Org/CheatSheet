@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { abstandZumNaechsten, anteilPruefen, istSwing, schlagKlingt, SWING_STANDARD, swingMoeglich, taktKlicks, taktLaenge, zweiVierMoeglich } from '@/domain/swing';
+import {
+  abstandZumNaechsten, anteilPruefen, istSwing, naechsterAkzent, schlagKlingt, SWING_STANDARD, swingMoeglich, taktKlicks, taktLaenge, teileJeSchlag,
+  zwischenAkzent, zwischenKuerzen, zwischenSchluessel, zwischenUmrechnen, zwischenWeiter, zweiVierMoeglich,
+} from '@/domain/swing';
 import { akzenteFuer, klickDauer } from '@/domain/takt';
 
 const aus = SWING_STANDARD;
@@ -103,5 +106,64 @@ describe('Prüfen', () => {
     expect(istSwing({ zweiVier: true, achtel: false, anteil: 49 })).toBe(false);
     expect(istSwing({ zweiVier: 1, achtel: false, anteil: 60 })).toBe(false);
     expect(istSwing(null)).toBe(false);
+  });
+});
+
+describe('Akzent je Klick (D-09)', () => {
+  const vier = akzenteFuer(4, 4);
+  it('antippen: betont → normal → leise → stumm → betont', () => {
+    expect(naechsterAkzent('betont')).toBe('normal');
+    expect(naechsterAkzent('normal')).toBe('leise');
+    expect(naechsterAkzent('leise')).toBe('stumm');
+    expect(naechsterAkzent('stumm')).toBe('betont');
+  });
+  it('ohne Einstellung klingen Zwischenklicks wie bisher', () => {
+    expect(taktKlicks(4, 4, 2, vier, aus, {})).toEqual(taktKlicks(4, 4, 2, vier, aus));
+  });
+  it('ein leiser Schlag klingt wie ein Zwischenklick', () => {
+    expect(art(taktKlicks(4, 4, 1, ['betont', 'leise', 'normal', 'leise'], aus))).toEqual(['betont', 'unter', 'normal', 'unter']);
+  });
+  it('jedes „und“ einzeln: betont, normal, stumm', () => {
+    const z = { [zwischenSchluessel(0, 1)]: 'betont', [zwischenSchluessel(1, 1)]: 'normal', [zwischenSchluessel(2, 1)]: 'stumm' } as const;
+    expect(art(taktKlicks(4, 4, 2, vier, aus, z))).toEqual(['betont', 'betont', 'normal', 'normal', 'normal', null, 'normal', 'unter']);
+  });
+  it('stummer Schlag: sein „und“ schweigt mit, außer es ist eigens eingestellt', () => {
+    const still = ['betont', 'stumm', 'stumm', 'stumm'] as const;
+    expect(art(taktKlicks(4, 4, 2, still, aus))).toEqual(['betont', 'unter', null, null, null, null, null, null]);
+    // Nur die „und“s klicken (Offbeat-Übung).
+    const und = { '1.1': 'normal', '2.1': 'normal', '3.1': 'normal' } as const;
+    expect(art(taktKlicks(4, 4, 2, still, aus, und))).toEqual(['betont', 'unter', null, 'normal', null, 'normal', null, 'normal']);
+  });
+  it('auch für hörbare Swing-Achtel; „nur 2 und 4“ schweigt den ganzen Schlag', () => {
+    const swing = { zweiVier: false, achtel: true, anteil: 67 };
+    expect(art(taktKlicks(4, 4, 1, vier, swing, { '3.1': 'betont' }))).toEqual(['betont', 'unter', 'normal', 'unter', 'normal', 'unter', 'normal', 'betont']);
+    expect(art(taktKlicks(4, 4, 1, vier, { ...swing, zweiVier: true }, { '0.1': 'betont' }))).toEqual([null, null, 'normal', 'unter', null, null, 'normal', 'unter']);
+  });
+  it('weiterschalten: zurück beim Standard fällt der Eintrag weg', () => {
+    let z = zwischenWeiter({}, 1, 1, 'normal');
+    expect(z).toEqual({ '1.1': 'stumm' });
+    z = zwischenWeiter(z, 1, 1, 'normal');
+    expect(z).toEqual({ '1.1': 'betont' });
+    z = zwischenWeiter(zwischenWeiter(z, 1, 1, 'normal'), 1, 1, 'normal');
+    expect(z).toEqual({});
+    expect(zwischenAkzent({}, 2, 1, 'stumm')).toBe('stumm');
+    expect(zwischenWeiter({}, 2, 1, 'stumm')).toEqual({ '2.1': 'betont' });
+  });
+  it('Taktart kürzer: was hinter dem Takt liegt, fällt weg', () => {
+    expect(zwischenKuerzen({ '0.1': 'betont', '3.1': 'stumm', '5.2': 'normal' }, 4)).toEqual({ '0.1': 'betont', '3.1': 'stumm' });
+  });
+  it('neue Teilung: das „und“ bleibt das „und“, was es nicht mehr gibt, fällt weg', () => {
+    expect(zwischenUmrechnen({ '0.1': 'betont', '2.1': 'stumm' }, 2, 4)).toEqual({ '0.2': 'betont', '2.2': 'stumm' });
+    expect(zwischenUmrechnen({ '0.1': 'betont', '0.2': 'normal', '1.3': 'stumm' }, 4, 2)).toEqual({ '0.1': 'normal' });
+    expect(zwischenUmrechnen({ '0.1': 'betont' }, 2, 3)).toEqual({});
+    expect(zwischenUmrechnen({ '0.1': 'betont' }, 2, 1)).toEqual({});
+    expect(zwischenUmrechnen({ '0.1': 'betont' }, 2, 2)).toEqual({ '0.1': 'betont' });
+  });
+  it('Teile je Schlag: Unterteilung oder hörbare Achtel', () => {
+    expect(teileJeSchlag(4, 4, 3, aus)).toBe(3);
+    expect(teileJeSchlag(4, 4, 3, { ...aus, achtel: true })).toBe(2);
+    // 6/8 kennt keine Swing-Achtel: dort zählt die Unterteilung.
+    expect(teileJeSchlag(6, 8, 1, { ...aus, achtel: true })).toBe(1);
+    expect(teileJeSchlag(4, 4, 0, aus)).toBe(1);
   });
 });

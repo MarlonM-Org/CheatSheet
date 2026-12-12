@@ -56,6 +56,18 @@ describe('Taktgeber: plant Klicks auf der Audio-Uhr', () => {
     expect(r.klicks.map((k) => k.schlag)).toEqual([0, 1, 2, 3]);
   });
 
+  it('eingestellte Zwischenklicks (D-09) kommen so in den Plan', () => {
+    const r = taktgeberPlanen(taktgeberStart(0, 60), { ...VIER, unter: 2, zwischen: { '0.1': 'betont', '1.1': 'stumm' } }, 2, 0);
+    expect(r.klicks.map((k) => k.art)).toEqual(['betont', 'betont', 'normal', null]);
+  });
+
+  it('eigene Taktart 11/8 (D-09): elf Klicks je Takt, dann wieder die Eins', () => {
+    const r = taktgeberPlanen(taktgeberStart(0, 120), { ...VIER, takt: 11, nenner: 8, akzente: ['betont', ...Array(10).fill('normal')] }, 6, 0);
+    expect(r.klicks).toHaveLength(12);
+    expect(r.klicks[11]).toMatchObject({ schlag: 0, art: 'betont' });
+    expect(abstaende(r.klicks).every((a) => a === 0.5)).toBe(true);
+  });
+
   it('in kleinen Schritten (Vordergrund) geplant = in großen (Hintergrund) geplant — auch mit Swing und 6/8', () => {
     for (const werte of [
       VIER,

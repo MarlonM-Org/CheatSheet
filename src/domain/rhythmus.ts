@@ -39,8 +39,11 @@ export const anteilLesen = (v: unknown): number => anteilPruefen(v);
 // Triolen und Swing teilen das Viertel — in zusammengesetzten Taktarten
 // (6/8, 9/8, 12/8) ist der Schlag schon dreigeteilt, und in Taktarten auf
 // Achtel (3/8, 5/8) gibt es kein Viertel als Schlag: dort nicht.
+// Und der Takt muss in ganzen Zellen der Einteilung aufgehen (7/16 nicht in
+// Achteln, 3/1 aber in allem).
 export const einteilungMoeglich = (e: Einteilung, zaehler: number, nenner: Nenner): boolean =>
-  e === 'achtel' || e === 'sechzehntel' || (!istZusammengesetzt(zaehler, nenner) && nenner <= 4);
+  Number.isInteger((zaehler * erkennungsFeinheit(e)) / nenner)
+  && (e === 'achtel' || e === 'sechzehntel' || (!istZusammengesetzt(zaehler, nenner) && nenner <= 4));
 // Was tatsächlich gilt: Geht die Wahl in der Taktart nicht, Sechzehntel.
 export const wirksam = (rh: Rhythmus, zaehler: number, nenner: Nenner): Rhythmus =>
   einteilungMoeglich(rh.einteilung, zaehler, nenner) ? rh : { ...rh, einteilung: 'sechzehntel' };

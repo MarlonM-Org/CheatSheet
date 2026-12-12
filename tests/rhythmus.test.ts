@@ -46,6 +46,14 @@ describe('Einteilung lesen und prüfen', () => {
     expect(einteilungMoeglich('swing', 6, 8)).toBe(false);
     expect(einteilungMoeglich('swing', 3, 8)).toBe(false);
     expect(einteilungMoeglich('achtel', 6, 8)).toBe(true);
+    // Eigene Taktarten (D-09): der Takt muss in ganzen Zellen aufgehen.
+    expect(einteilungMoeglich('achtel', 7, 16)).toBe(false);
+    expect(einteilungMoeglich('sechzehntel', 7, 16)).toBe(true);
+    expect(einteilungMoeglich('achtel', 34, 32)).toBe(false);
+    expect(einteilungMoeglich('sechzehntel', 34, 32)).toBe(true);
+    expect(einteilungMoeglich('triolen', 3, 1)).toBe(true);
+    expect(einteilungMoeglich('achtel', 11, 8)).toBe(true);
+    expect(wirksam(rh('achtel'), 7, 16).einteilung).toBe('sechzehntel');
     expect(wirksam(rh('swing'), 6, 8).einteilung).toBe('sechzehntel');
     expect(swingAnteil(rh('swing', 64), 4, 4)).toBe(64);
     expect(swingAnteil(rh('swing', 64), 6, 8)).toBe(0);

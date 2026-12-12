@@ -17,7 +17,7 @@
 // ab iOS 17.5). Gemischt („ambient“) hält iOS den Ton im Hintergrund an.
 
 import type { Akzent, Trainer } from './einstellungen';
-import { abstandZumNaechsten, taktKlicks, type KlickArt, type Swing } from './swing';
+import { abstandZumNaechsten, taktKlicks, type KlickArt, type Swing, type Zwischen } from './swing';
 import { taktartText, type Nenner } from './takt';
 import { trainerTempo } from './ueben';
 
@@ -62,6 +62,8 @@ export interface TaktgeberWerte {
   nenner: Nenner;
   unter: number;
   akzente: readonly Akzent[];
+  /** Eigens eingestellte Zwischenklicks (D-09); fehlt: alle leise. */
+  zwischen?: Zwischen;
   swing: Swing;
   trainer: Trainer;
   /** Tempo beim Start — davon geht der Trainer aus. */
@@ -92,7 +94,7 @@ export function taktgeberPlanen(stand: TaktgeberStand, w: TaktgeberWerte, bis: n
   // Schutz gegen ein unsinniges Tempo: nie eine Endlosschleife.
   if (!(s.bpm > 0) || !Number.isFinite(s.naechster)) return { klicks, stand: s };
   while (s.naechster < bis) {
-    const takt = taktKlicks(w.takt, w.nenner, w.unter, w.akzente, w.swing);
+    const takt = taktKlicks(w.takt, w.nenner, w.unter, w.akzente, w.swing, w.zwischen);
     if (s.pos >= takt.length) s.pos = 0;
     const vorher = { ...s };
     const k = takt[s.pos];

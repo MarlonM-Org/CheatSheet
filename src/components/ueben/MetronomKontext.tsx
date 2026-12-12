@@ -1,8 +1,8 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { METRONOM_STANDARD as STANDARD, type Akzent, type Trainer } from '@/domain/einstellungen';
-import type { Swing } from '@/domain/swing';
+import { istMetronomKlang, METRONOM_STANDARD as STANDARD, type Akzent, type Trainer } from '@/domain/einstellungen';
+import { naechsterAkzent, teileJeSchlag, zwischenKuerzen, zwischenUmrechnen, zwischenWeiter, type Swing } from '@/domain/swing';
 import { akzenteFuer, unterPruefen, type Nenner } from '@/domain/takt';
 import {
   imHintergrundWeiter, jetztLaeuft, taktgeberPlanen, taktgeberStart, vorlauf, VORLAUF_VORN, zurueckAb, type TaktgeberStand,
@@ -21,7 +21,11 @@ interface MetronomWert {
   // Taktart (D-05): takt = Schläge je Takt (Zähler), nenner = Notenwert eines Schlags.
   takt: number; nenner: Nenner; taktartSetzen: (zaehler: number, nenner: Nenner) => void;
   akzente: Akzent[]; akzentWechseln: (i: number) => void;
+  // Akzent je Zwischenklick (D-09): nur die eigens eingestellten, Schlüssel „Schlag.Teil“ (@/domain/swing).
+  zwischen: Record<string, Akzent>; zwischenWechseln: (schlag: number, sub: number) => void;
   unter: number; setUnter: (n: number) => void; klang: Klang; setKlang: (k: Klang) => void;
+  // Einen Klang kurz anspielen (Auswahl, D-09) — nur, solange das Metronom steht.
+  klangProbe: (k: Klang) => void;
   laut: number; setLaut: (n: number) => void; trainer: Trainer; setTrainer: (t: Trainer) => void;
   // Swing-Metronom (I-17): nur 2 und 4, hörbare Achtel mit Swing-Anteil (@/domain/swing).
   swing: Swing; setSwing: (s: Swing) => void;
@@ -90,8 +94,9 @@ export function MetronomAnbieter({ children }: { children: React.ReactNode }) {
   const [takt, setTakt] = useState(STANDARD.takt);
   const [nenner, setNenner] = useState<Nenner>(STANDARD.nenner);
   const [akzente, setAkzente] = useState<Akzent[]>(() => akzenteFuer(STANDARD.takt, STANDARD.nenner, STANDARD.akzente));
+  const [zwischen, setZwischen] = useState<Record<string, Akzent>>({});
   const [unter, setUnter] = useState(STANDARD.unter);
-  const [klang, setKlang] = useState<Klang>(() => gespeichert('metro:klang', STANDARD.klang));
+  const [klang, setKlang] = useState<Klang>(() => { const k = gespeichert<unknown>('metro:klang', STANDARD.klang); return istMetronomKlang(k) ? k : STANDARD.klang; });
   const [laut, setLaut] = useState(() => gespeichert('metro:laut', STANDARD.laut));
   const [trainer, setTrainer] = useState<Trainer>(STANDARD.trainer);
   const [swing, setSwing] = useState<Swing>(STANDARD.swing);
@@ -99,10 +104,10 @@ export function MetronomAnbieter({ children }: { children: React.ReactNode }) {
 
   // Alles, was der Taktgeber liest, als Referenz (er läuft außerhalb von
   // React). Das Tempo, mit dem er plant, steht in seinem Stand (lauf.stand).
-  const r = useRef({ bpm, takt, nenner, akzente, unter, klang, laut, trainer, swing, startBpm: bpm });
+  const r = useRef({ bpm, takt, nenner, akzente, zwischen, unter, klang, laut, trainer, swing, startBpm: bpm });
   useEffect(() => {
-    r.current = { ...r.current, bpm, takt, nenner, akzente, unter, klang, laut, trainer, swing };
-  }, [bpm, takt, nenner, akzente, unter, klang, laut, trainer, swing]);
+    r.current = { ...r.current, bpm, takt, nenner, akzente, zwischen, unter, klang, laut, trainer, swing };
+  }, [bpm, takt, nenner, akzente, zwischen, unter, klang, laut, trainer, swing]);
   useEffect(() => { speichern('metro:klang', klang); speichern('metro:laut', laut); }, [klang, laut]);
 
   // Plant voraus: vorn 0,12 s, im Hintergrund einige Sekunden — dort weckt
@@ -286,17 +291,52 @@ export function MetronomAnbieter({ children }: { children: React.ReactNode }) {
   // Schlag für Schlag; ein anderer Nenner bekommt die Standard-Betonung
   // (6/8 betont die Eins und die Vier).
   const taktartSetzen = (z: number, n: Nenner) => {
-    setTakt(z); setNenner(n);
-    setAkzente((a) => akzenteFuer(z, n, n === nenner ? a : []));
     // Die Unterteilung teilt in 4/4 die Viertel, in 6/8 die Achtel — gibt es sie dort nicht, zurück auf die erste.
-    setUnter((u) => unterPruefen(z, n, u));
+    const u = unterPruefen(z, n, unter);
+    setTakt(z); setNenner(n); setUnter(u);
+    setAkzente((a) => akzenteFuer(z, n, n === nenner ? a : []));
+    // Eingestellte Zwischenklicks: bei gleichem Nenner bleiben sie (soweit es Schlag und Teil noch gibt).
+    const alt = teileJeSchlag(takt, nenner, unter, swing), neu = teileJeSchlag(z, n, u, swing);
+    setZwischen((w) => (n === nenner ? zwischenUmrechnen(zwischenKuerzen(w, z), alt, neu) : {}));
   };
-  const akzentWechseln = (i: number) => setAkzente((a) => a.map((x, j) => (j !== i ? x : x === 'betont' ? 'normal' : x === 'normal' ? 'stumm' : 'betont')));
+  // Neue Teilung: eingestellte Zwischenklicks wandern mit (das „und“ bleibt das „und“).
+  const unterSetzen = (n: number) => {
+    const alt = teileJeSchlag(takt, nenner, unter, swing), neu = teileJeSchlag(takt, nenner, n, swing);
+    setUnter(n); setZwischen((w) => zwischenUmrechnen(w, alt, neu));
+  };
+  const swingSetzen = (s: Swing) => {
+    const alt = teileJeSchlag(takt, nenner, unter, swing), neu = teileJeSchlag(takt, nenner, unter, s);
+    setSwing(s); setZwischen((w) => zwischenUmrechnen(w, alt, neu));
+  };
+  const akzentWechseln = (i: number) => setAkzente((a) => a.map((x, j) => (j !== i ? x : naechsterAkzent(x))));
+  const zwischenWechseln = (schlag: number, sub: number) => setZwischen((w) => zwischenWeiter(w, schlag, sub, akzente[schlag] ?? 'normal'));
+
+  // Hörprobe eines Klangs: eins, und, zwei, und — in einem eigenen kurzen
+  // Kontext, der danach wieder zugeht.
+  const probe = useRef<AudioContext | null>(null);
+  const klangProbe = useCallback((k: Klang) => {
+    if (lauf.current) return;
+    wiedergabeSitzung();
+    verwerfen(probe.current ?? undefined);
+    const ctx = new AudioContext();
+    probe.current = ctx;
+    const gain = ctx.createGain();
+    gain.gain.value = r.current.laut;
+    gain.connect(ctx.destination);
+    const t0 = ctx.currentTime + 0.05;
+    (['betont', 'unter', 'normal', 'unter'] as const).forEach((art, i) => {
+      const q = ctx.createBufferSource();
+      q.buffer = klangPuffer(ctx, k, art);
+      q.connect(gain);
+      q.start(t0 + i * 0.25);
+    });
+    window.setTimeout(() => { if (probe.current === ctx) probe.current = null; verwerfen(ctx); }, 1600);
+  }, []);
 
   return (
     <Kontext.Provider value={{
-      bpm, setBpm, laeuft, start, stopp, aktiv, takt, nenner, taktartSetzen, akzente, akzentWechseln,
-      unter, setUnter, klang, setKlang, laut, setLaut, trainer, setTrainer, swing, setSwing,
+      bpm, setBpm, laeuft, start, stopp, aktiv, takt, nenner, taktartSetzen, akzente, akzentWechseln, zwischen, zwischenWechseln,
+      unter, setUnter: unterSetzen, klang, setKlang, klangProbe, laut, setLaut, trainer, setTrainer, swing, setSwing: swingSetzen,
     }}>
       {children}
     </Kontext.Provider>
