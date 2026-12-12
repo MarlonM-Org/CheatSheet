@@ -5,11 +5,14 @@
 // die Bewertung mit Verwechslungen. Alle Töne sind notiert (B-Klarinette, wie
 // im Rest der App) als MIDI-Zahl; umgerechnet wird erst beim Spielen. Rein, getestet.
 
+import { FOLGEN_STUFEN, FOLGEN_STUFEN_HINWEIS, STUFEN_C, type Folge } from './akkordfolgen';
 import { zufall } from './gehoer';
 import type { Klang } from './notensatz';
 
-export type HoerUebungId = 'intervalle' | 'dreiklaenge' | 'septakkorde';
-export const HOER_UEBUNGEN: readonly HoerUebungId[] = ['intervalle', 'dreiklaenge', 'septakkorde'];
+// Akkordfolgen (I-10) fragen vier Akkorde auf einmal: Stufen, Erzeugen und
+// Klang in ./akkordfolgen, hier nur Name, Schwierigkeit und Bewertung.
+export type HoerUebungId = 'intervalle' | 'dreiklaenge' | 'septakkorde' | 'akkordfolgen';
+export const HOER_UEBUNGEN: readonly HoerUebungId[] = ['intervalle', 'dreiklaenge', 'septakkorde', 'akkordfolgen'];
 export type Richtung = 'auf' | 'ab' | 'zusammen' | 'gemischt';
 export const RICHTUNGEN: readonly { id: Richtung; name: string }[] = [
   { id: 'auf', name: 'aufwärts' },
@@ -51,7 +54,7 @@ const SEPTAKKORDE: readonly Antwort[] = [
   { id: 'dim7', name: 'vermindert (dim7)', kurz: 'dim7', toene: [0, 3, 6, 9] },
 ];
 
-const ALLE: Record<HoerUebungId, readonly Antwort[]> = { intervalle: INTERVALLE, dreiklaenge: DREIKLAENGE, septakkorde: SEPTAKKORDE };
+const ALLE: Record<HoerUebungId, readonly Antwort[]> = { intervalle: INTERVALLE, dreiklaenge: DREIKLAENGE, septakkorde: SEPTAKKORDE, akkordfolgen: STUFEN_C };
 
 // Welche Antworten je Stufe gelten (ids, in Anzeigereihenfolge der Liste oben).
 const STUFEN: Record<HoerUebungId, readonly (readonly string[])[]> = {
@@ -62,9 +65,10 @@ const STUFEN: Record<HoerUebungId, readonly (readonly string[])[]> = {
   ],
   dreiklaenge: [['dur', 'moll'], ['dur', 'moll', 'vermindert', 'uebermaessig']],
   septakkorde: [['maj7', 'dom7', 'm7'], ['maj7', 'dom7', 'm7', 'm7b5', 'dim7']],
+  akkordfolgen: FOLGEN_STUFEN,
 };
 
-export const UEBUNG_NAMEN: Record<HoerUebungId, string> = { intervalle: 'Intervalle', dreiklaenge: 'Dreiklänge', septakkorde: 'Septakkorde' };
+export const UEBUNG_NAMEN: Record<HoerUebungId, string> = { intervalle: 'Intervalle', dreiklaenge: 'Dreiklänge', septakkorde: 'Septakkorde', akkordfolgen: 'Akkordfolgen' };
 export const stufenAnzahl = (u: HoerUebungId) => STUFEN[u].length;
 export const stufeKlemmen = (u: HoerUebungId, stufe: number) => Math.min(stufenAnzahl(u), Math.max(1, Math.round(Number.isFinite(stufe) ? stufe : 1)));
 
@@ -72,6 +76,7 @@ export const STUFEN_HINWEIS: Record<HoerUebungId, readonly string[]> = {
   intervalle: ['Prime, Quarte, Quinte, Oktave', '+ Terzen und Sexten', 'alle Intervalle bis zur Oktave'],
   dreiklaenge: ['Dur und Moll', '+ vermindert und übermäßig'],
   septakkorde: ['maj7, 7 und m7', '+ halbvermindert und vermindert'],
+  akkordfolgen: FOLGEN_STUFEN_HINWEIS,
 };
 
 export function optionen(u: HoerUebungId, stufe: number): readonly Antwort[] {
@@ -154,13 +159,29 @@ export function bewerten(fragen: readonly Frage[], antworten: readonly (string |
   return { richtig, gesamt: fragen.length, quote: fragen.length ? richtig / fragen.length : 0, je, verwechslungen, texte };
 }
 
+// Akkordfolgen: gezählt wird jeder getippte Akkord (der Bezug am Anfang
+// nicht); dazu, wie viele Folgen ganz stimmen. `antworten[i][k]` gehört zu
+// `folgen[i].akkorde[k + 1]`.
+export function folgenBewerten(folgen: readonly Folge[], antworten: readonly (readonly (string | null)[])[]): Auswertung & { folgenRichtig: number } {
+  const fragen: Frage[] = [], flach: (string | null)[] = [];
+  folgen.forEach((f, i) => f.akkorde.slice(1).forEach((soll, k) => {
+    fragen.push({ uebung: 'akkordfolgen', antwort: soll, tiefster: 0, wiedergabe: 'zusammen' });
+    flach.push(antworten[i]?.[k] ?? null);
+  }));
+  const folgenRichtig = folgen.filter((f, i) => f.akkorde.slice(1).every((soll, k) => antworten[i]?.[k] === soll)).length;
+  return { ...bewerten(fragen, flach), folgenRichtig };
+}
+
 // Zuletzt gewählte Stufe (und bei Intervallen die Richtung), je Übung.
 export interface HoerEinstellung {
   intervalle: { stufe: number; richtung: Richtung };
   dreiklaenge: { stufe: number };
   septakkorde: { stufe: number };
+  akkordfolgen: { stufe: number };
 }
-export const HOER_STANDARD: HoerEinstellung = { intervalle: { stufe: 1, richtung: 'auf' }, dreiklaenge: { stufe: 1 }, septakkorde: { stufe: 1 } };
+export const HOER_STANDARD: HoerEinstellung = {
+  intervalle: { stufe: 1, richtung: 'auf' }, dreiklaenge: { stufe: 1 }, septakkorde: { stufe: 1 }, akkordfolgen: { stufe: 1 },
+};
 
 const objekt = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const stufeGueltig = (u: HoerUebungId, v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= stufenAnzahl(u);
@@ -170,12 +191,17 @@ export const istHoerEinstellung = (v: unknown): v is HoerEinstellung =>
   objekt(v)
   && objekt(v.intervalle) && stufeGueltig('intervalle', v.intervalle.stufe) && istRichtung(v.intervalle.richtung)
   && objekt(v.dreiklaenge) && stufeGueltig('dreiklaenge', v.dreiklaenge.stufe)
-  && objekt(v.septakkorde) && stufeGueltig('septakkorde', v.septakkorde.stufe);
+  && objekt(v.septakkorde) && stufeGueltig('septakkorde', v.septakkorde.stufe)
+  && objekt(v.akkordfolgen) && stufeGueltig('akkordfolgen', v.akkordfolgen.stufe);
 
-// Aus Gespeichertem lesen; Kaputtes fällt je Übung auf den Standard zurück.
+// Aus Gespeichertem lesen; Kaputtes (und Fehlendes, etwa die Akkordfolgen in
+// älteren Einstellungen) fällt je Übung auf den Standard zurück.
 export function hoerEinstellungLesen(v: unknown): HoerEinstellung {
   const o = objekt(v) ? v : {};
   const teil = (k: HoerUebungId) => (objekt(o[k]) && stufeGueltig(k, (o[k] as Record<string, unknown>).stufe) ? (o[k] as Record<string, unknown>).stufe as number : 1);
   const r = objekt(o.intervalle) && istRichtung(o.intervalle.richtung) ? o.intervalle.richtung : 'auf';
-  return { intervalle: { stufe: teil('intervalle'), richtung: r }, dreiklaenge: { stufe: teil('dreiklaenge') }, septakkorde: { stufe: teil('septakkorde') } };
+  return {
+    intervalle: { stufe: teil('intervalle'), richtung: r }, dreiklaenge: { stufe: teil('dreiklaenge') }, septakkorde: { stufe: teil('septakkorde') },
+    akkordfolgen: { stufe: teil('akkordfolgen') },
+  };
 }

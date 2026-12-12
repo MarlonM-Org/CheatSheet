@@ -1896,6 +1896,24 @@ ol.stichpunkte { list-style: decimal; }
 .hoer-aktionen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .hoer-aktionen .knopf { min-width: 0; padding: 0 0.5rem; font-size: 0.9rem; line-height: 1.15; text-align: center; white-space: normal; }
 .hoer-aktionen .breit { grid-column: 1 / -1; }
+/* Akkordfolgen (I-10): vier Plätze nebeneinander — der Bezug (C) fest, die
+   drei zu tippenden; „dran“ = der nächste Tipp landet hier, „klingt“ = der
+   Akkord ist gerade zu hören. Feste Höhe, nichts springt. */
+.folge-plaetze { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.folge-platz {
+  min-height: 3.6rem; padding: 4px; border: 1px solid var(--linie-stark); border-radius: 6px; background: var(--karte);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.15;
+  transition: box-shadow 80ms, background 80ms;
+}
+.folge-platz strong { font-size: 1.3rem; font-weight: 800; }
+.folge-platz small { font-size: 0.7rem; color: var(--gedaempft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.folge-platz.bezug { background: var(--flaeche2); border-style: dashed; }
+.folge-platz.dran { border-color: var(--messing); border-width: 2px; background: var(--messing-hell); }
+.folge-platz.richtig { background: var(--gut-hell); border-color: var(--gut); color: var(--gut); }
+.folge-platz.falsch { background: var(--warnung-hell); border-color: var(--warnung); color: var(--warnung); }
+.folge-platz.klingt { box-shadow: 0 0 0 3px var(--tinte); }
+.folge-antworten { grid-template-columns: repeat(var(--spalten, 4), minmax(0, 1fr)); }
+.folge-antworten button { font-size: 1.15rem; }
 .hoer-gruppe { display: flex; flex-wrap: wrap; gap: 6px; }
 .hoer-gruppe button { flex: 1 1 auto; min-height: 2.75rem; padding: 0 12px; border: 1px solid var(--linie-stark); border-radius: 6px; background: var(--karte); font-weight: 600; }
 .hoer-gruppe button[aria-pressed="true"] { border-color: var(--messing); background: var(--messing-hell); }

@@ -129,9 +129,9 @@ export const SKILLS: readonly Skill[] = [
     werkzeug: { art: 'spick', akkord: 'C9' },
     was: 'Farbtöne über dem Septakkord heraushören.',
     warum: 'Sie machen den typischen Jazz- und City-Pop-Klang aus — und sind gute Zieltöne.' },
-  { id: 'akkordfolgen', bereich: 'gehoer', name: 'Akkordfolgen hören', voraussetzungen: ['dur-moll'],
+  { id: 'akkordfolgen', bereich: 'gehoer', name: 'Akkordfolgen hören', uebung: { art: 'hoer', id: 'akkordfolgen' }, voraussetzungen: ['dur-moll'],
     extern: 'Extern üben: I–IV–V, ii–V–I und Blues in iReal Pro hören und mitsprechen.',
-    aufgabe: 'In iReal Pro einen Blues und eine ii–V–I laufen lassen; bei jedem Wechsel die Stufe mitsprechen (I, IV, V bzw. ii, V, I).',
+    aufgabe: 'Hör-Übung Akkordfolgen: den Bass mitsummen — wohin geht er vom C aus? Dazu: Dur oder Moll? Dann die Stufe tippen.',
     was: 'I–IV–V, ii–V–I und das Blues-Schema am Klang erkennen.',
     warum: 'Wer die Folge erkennt, weiß in der Session ohne Leadsheet, wo er ist.' },
   { id: 'grundton-finden', bereich: 'gehoer', name: 'Grundton eines Songs finden', voraussetzungen: ['melodie-fuenf'],
@@ -326,5 +326,5 @@ export const bereichFinden = (id: BereichId): Bereich => BEREICHE.find((b) => b.
 export const skillFuerOhrStufe = (stufe: StufenId): string => `melodie-${stufe}`;
 
 // Hör-Übung (I-08) → Skill, an den das Ergebnis einer Runde geht.
-const HOER_SKILL: Record<HoerUebungId, string> = { intervalle: 'intervalle', dreiklaenge: 'dur-moll', septakkorde: 'septakkorde' };
+const HOER_SKILL: Record<HoerUebungId, string> = { intervalle: 'intervalle', dreiklaenge: 'dur-moll', septakkorde: 'septakkorde', akkordfolgen: 'akkordfolgen' };
 export const skillFuerHoerUebung = (id: HoerUebungId): string => HOER_SKILL[id];

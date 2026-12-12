@@ -15,8 +15,9 @@ import { useStimmgeraetApi } from './StimmgeraetKontext';
 import { useDialogFokus, useEscape } from './tasten';
 import type { Klang } from '@/domain/notensatz';
 import { useSeite } from './seite';
+import { AkkordfolgenBlatt } from './AkkordfolgenUebung';
 
-// Hör-Übungen per Antippen (I-08): Intervalle, Dreiklänge, Septakkorde.
+// Hör-Übungen per Antippen (I-08): Intervalle, Dreiklänge, Septakkorde; Akkordfolgen (I-10) in `AkkordfolgenUebung.tsx`.
 // Stufe wählen → Runde mit 10 Fragen: die App spielt, man tippt die Antwort,
 // sofort steht da, was es war. Regeln in @/domain/hoerquiz.
 
@@ -28,15 +29,24 @@ const UNTERTITEL: Record<HoerUebungId, string> = {
   intervalle: 'Zwei Töne — wie weit liegen sie auseinander?',
   dreiklaenge: 'Drei Töne zusammen — welcher Dreiklang?',
   septakkorde: 'Vier Töne zusammen — welcher Septakkord?',
+  akkordfolgen: 'Vier Akkorde, der erste ist C — welche Stufen folgen?',
 };
 
 type Ansicht = 'start' | 'frage' | 'ergebnis';
-
-export function HoerUebungBlatt({ uebung, schliessen, beiErgebnis }: {
+type BlattProps = {
   uebung: HoerUebungId;
   schliessen: () => void;
   beiErgebnis?: (r: { uebung: HoerUebungId; stufe: number; quote: number }) => void;
-}) {
+};
+
+// Akkordfolgen fragen vier Akkorde auf einmal und haben ihr eigenes Blatt.
+export function HoerUebungBlatt(props: BlattProps) {
+  return props.uebung === 'akkordfolgen'
+    ? <AkkordfolgenBlatt schliessen={props.schliessen} beiErgebnis={props.beiErgebnis} />
+    : <EinzelfragenBlatt {...props} />;
+}
+
+function EinzelfragenBlatt({ uebung, schliessen, beiErgebnis }: BlattProps) {
   const seite = useSeite();
   const fokus = useDialogFokus<HTMLDivElement>();
   const stimm = useStimmgeraetApi();
@@ -242,7 +252,7 @@ function HoerSymbol() {
 
 // Einstieg auf der Lernen-Seite (B-18): bisher nur über die Skill-Kartei
 // erreichbar. Tippen öffnet die Auswahl (Intervalle, Dreiklänge,
-// Septakkorde), die Wahl die Übung — jede Runde zählt auf ihren Skill.
+// Septakkorde, Akkordfolgen), die Wahl die Übung — jede Runde zählt auf ihren Skill.
 // `offenMelden`: die Seite lässt Escape dem offenen Blatt.
 export function HoerUebungenZeile({ offenMelden }: { offenMelden?: (offen: boolean) => void }) {
   const [wahl, setWahl] = useState(false);
@@ -254,7 +264,7 @@ export function HoerUebungenZeile({ offenMelden }: { offenMelden?: (offen: boole
       <button type="button" className="mix-einstieg" aria-haspopup="dialog" aria-expanded={offen} onClick={() => setWahl(true)}>
         <span className="mix-symbol klein"><HoerSymbol /></span>
         <span className="mix-einstieg-titel">Hör-Übungen</span>
-        <span className="mix-einstieg-stand">Intervalle · Akkorde</span>
+        <span className="mix-einstieg-stand">Intervalle · Akkorde · Folgen</span>
         <span className="bib-pfeil" aria-hidden="true">›</span>
       </button>
       {wahl && <HoerWahlBlatt schliessen={() => setWahl(false)} waehlen={(id) => { setWahl(false); setUebung(id); }} />}
