@@ -196,12 +196,15 @@ function NotenListe({ offen, oeffnen, anzahlMelden, auswahlMelden, offenEntfernt
   const [tagebuchOffen, setTagebuchOffen] = useState<{ filter: string | null } | null>(() => (aufnahmenAnfang ? { filter: null } : null));
   // Zum Bearbeiten umwandeln (G-11): Blatt für dieses Stück.
   const [umwandeln, setUmwandeln] = useState<Stueck | null>(null);
-  useEffect(() => kontextMelden(kontext !== null || ansicht || mixBlatt || tagebuchOffen !== null || umwandeln !== null), [kontext, ansicht, mixBlatt, tagebuchOffen, umwandeln, kontextMelden]);
   // Kamera-Scan / Foto-Import (F-07): offener Dialog mit den zuerst gewählten Bildern.
   const [scan, setScan] = useState<{ art: ScanArt; start: File[] } | null>(null);
   // Selbst schreiben, Einsingen oder Audio laden (G-01/G-02/G-03): offener
   // Dialog mit der Startquelle — aus dem Menü „Schreiben“, umschaltbar.
   const [einspielen, setEinspielen] = useState<EinspielQuelle | null>(null);
+  // Offene Blätter und Dialoge schlucken Escape selbst — auch Einspielen: sonst
+  // schlösse Escape dort die Bibliothek dahinter gleich mit (samt Dialog).
+  useEffect(() => kontextMelden(kontext !== null || ansicht || mixBlatt || tagebuchOffen !== null || umwandeln !== null || einspielen !== null),
+    [kontext, ansicht, mixBlatt, tagebuchOffen, umwandeln, einspielen, kontextMelden]);
   // Erinnerung an die Sicherung (H-01)
   const [erinnerung, setErinnerung] = useState<{ faellig: boolean; tage: number | null } | null>(null);
   // Abschaltbar in den Einstellungen (je Gerät); „ausblenden“ hier tut dasselbe.

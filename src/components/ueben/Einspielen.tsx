@@ -11,7 +11,7 @@ import {
   wirksam, type Einteilung, type Rhythmus,
 } from '@/domain/rhythmus';
 import type { Stueck } from '@/domain/bestand';
-import { TAKTARTEN, taktartText, type Nenner } from '@/domain/takt';
+import { istUeblich, TAKTARTEN, taktartInNoten, taktartText, type Nenner } from '@/domain/takt';
 import { aufBlatt, aufsBlattStimmen, einstimmig, leeresBlatt, type Klang } from '@/domain/notensatz';
 import { akkordeNachfuehren, rahmenTakte, type Rahmen } from '@/domain/akkordrahmen';
 import { akkordTakte, alsKlaenge, begleitungBauen, istStil, type BegleitStil } from '@/domain/begleitung';
@@ -27,6 +27,7 @@ import { Aufnahmeleiste, type LeistenZustand, type Vorschau } from './Aufnahmele
 import { useStimmgeraetApi } from './StimmgeraetKontext';
 import { notationPdf } from './notenpdf';
 import { fehlerGrund } from './speicherfehler';
+import { EigeneTaktart, useAufklapper } from './TaktartWahl';
 import { useDialogFokus, useEscape } from './tasten';
 import { ohneCancelAbbrechen } from './dateiwahl';
 
@@ -126,7 +127,11 @@ export function EinspielenDialog({ quelle: quelleStart, sammlungen, tags, vorlag
   // und begrenzt beim Verlassen oder mit Enter.
   const [tempoText, setTempoText] = useState<string | null>(null);
   const tempoUebernehmen = () => { const n = Number(tempoText); if (n) setBpm(n); setTempoText(null); };
-  const [taktart, setTaktart] = useState<[number, Nenner]>(grundlage ? [grundlage.raster.zaehler, grundlage.raster.nenner] : rahmen ? [4, 4] : [metro.takt, metro.nenner]);
+  // Das Metronom kann jede Taktart (D-09); das Notenblatt nur, was in Sechzehnteln aufgeht — sonst 4/4.
+  const [taktart, setTaktart] = useState<[number, Nenner]>(grundlage ? [grundlage.raster.zaehler, grundlage.raster.nenner] : rahmen ? [4, 4]
+    : taktartInNoten(metro.takt, metro.nenner) ? [metro.takt, metro.nenner] : [4, 4]);
+  // Eigene Taktart (D-09): als Aufklapper unter der Schnellwahl.
+  const { offen: eigeneOffen, setOffen: setEigeneOffen, huelle: eigeneHuelle, schliessen: eigeneZu } = useAufklapper();
   // Rhythmus der Erkennung: Einteilung und Swing-Anteil.
   const [rhythmus, setRhythmusRoh] = useState<Rhythmus>(() => ({
     einteilung: einteilungLesen(gespeichert<unknown>(FEINHEIT_SCHLUESSEL, 16)), anteil: anteilLesen(gespeichert<unknown>(SWING_SCHLUESSEL, 60)),
@@ -516,7 +521,7 @@ export function EinspielenDialog({ quelle: quelleStart, sammlungen, tags, vorlag
     else wiedergabeAus();
     void dateiLaden(f);
   };
-  useEscape(() => { if (!beschaeftigt) schliessen(); });
+  useEscape(() => { if (!beschaeftigt) schliessen(); }, !eigeneOffen);
   useEffect(() => () => { stoppen(false); wiedergabeAus(); }, [stoppen, wiedergabeAus]);
 
   const mikroAktiv = phase === 'zaehlt' || phase === 'nimmt';
@@ -561,12 +566,23 @@ export function EinspielenDialog({ quelle: quelleStart, sammlungen, tags, vorlag
               <button type="button" className="knopf knopf-leise knopf-klein" onClick={tippen} disabled={festesTempo}>Tempo tippen</button>
             </span>
           </label>
-          <div className="einspiel-feld">
+          <div className="einspiel-feld einspiel-taktart">
             <span>Taktart</span>
-            <div className="segment !mx-0" role="group" aria-label="Taktart">
-              {TAKTARTEN.map(([z, n]) => (
-                <button key={`${z}/${n}`} type="button" aria-pressed={taktart[0] === z && taktart[1] === n} disabled={festesRaster} onClick={() => setTaktart([z, n])}>{taktartText(z, n)}</button>
-              ))}
+            <div className="taktart-huelle" ref={eigeneHuelle}>
+              <div className="segment !mx-0" role="group" aria-label="Taktart">
+                {TAKTARTEN.map(([z, n]) => (
+                  <button key={`${z}/${n}`} type="button" aria-pressed={taktart[0] === z && taktart[1] === n} disabled={festesRaster} onClick={() => setTaktart([z, n])}>{taktartText(z, n)}</button>
+                ))}
+                <button type="button" aria-pressed={!istUeblich(zaehler, nenner)} disabled={festesRaster} aria-haspopup="true" aria-expanded={eigeneOffen}
+                  onClick={() => setEigeneOffen(!eigeneOffen)}>
+                  {istUeblich(zaehler, nenner) ? 'Eigene…' : taktartText(zaehler, nenner)}
+                </button>
+              </div>
+              {eigeneOffen && !festesRaster && (
+                <div className="taktart-popover" role="dialog" aria-label="Eigene Taktart">
+                  <EigeneTaktart zaehler={zaehler} nenner={nenner} nurNoten uebernehmen={(z, n) => { setTaktart([z, n]); eigeneZu(); }} />
+                </div>
+              )}
             </div>
           </div>
           {quelle !== 'leer' && (

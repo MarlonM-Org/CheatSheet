@@ -1,20 +1,36 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { NENNER, nennerSchritt, schlaegeJeTakt, schlagName, TAKTARTEN, taktartText, unterteilungen, ZAEHLER_MAX, ZAEHLER_MIN } from '@/domain/takt';
-import { ANTEIL_MAX, ANTEIL_MIN, ANTEILE, swingMoeglich, zweiVierMoeglich } from '@/domain/swing';
+import {
+  istUeblich, NENNER, NENNER_NAME, nennerSchritt, schlaegeJeTakt, schlagName, TAKTARTEN, taktartText, unterteilungen, ZAEHLER_MAX, ZAEHLER_MIN,
+  zaehlerAusText,
+} from '@/domain/takt';
+import { ANTEIL_MAX, ANTEIL_MIN, ANTEILE, swingMoeglich, teileJeSchlag, zwischenAkzent, zweiVierMoeglich } from '@/domain/swing';
 import { tempoBezeichnung } from '@/domain/ueben';
 import type { Klang } from './klang';
 import { HintergrundSchalter, LautsprecherSchalter, MischenSchalter } from './lautsprecher';
 import { useMetronom } from './MetronomKontext';
 
-const KLAENGE: { k: Klang; name: string }[] = [{ k: 'holz', name: 'Holzblock' }, { k: 'klick', name: 'Klick' }, { k: 'glocke', name: 'Glocke' }];
+// Klänge (D-09): die drei ersten von Anfang an, dazu typische Studio-Klicks —
+// selbst erzeugt und nur angelehnt an das, was die DAWs mitbringen.
+const KLAENGE: { k: Klang; name: string; text: string }[] = [
+  { k: 'holz', name: 'Holzblock', text: 'warm, hölzern' },
+  { k: 'klick', name: 'Klick', text: 'trocken, knackig' },
+  { k: 'glocke', name: 'Glocke', text: 'hell, klingt nach' },
+  { k: 'piep', name: 'Piep', text: 'Sinus-Piep, à la Pro Tools' },
+  { k: 'tick', name: 'Tick', text: 'kurz, digital, à la Ableton' },
+  { k: 'stick', name: 'Sticks', text: 'Rimshot, à la Logic' },
+  { k: 'kuhglocke', name: 'Kuhglocke', text: 'wie vom Drumcomputer' },
+  { k: 'drums', name: 'Drums', text: 'Kick auf der Eins, sonst Hi-Hat' },
+];
+const AKZENT_NAME = { betont: 'betont', normal: 'normal', leise: 'leise', stumm: 'stumm' } as const;
 
 export function Metronom() {
   const {
-    bpm, setBpm, laeuft, start, stopp, aktiv, takt, nenner, taktartSetzen, akzente, akzentWechseln,
-    unter, setUnter, klang, setKlang, laut, setLaut, trainer, setTrainer, swing, setSwing,
+    bpm, setBpm, laeuft, start, stopp, aktiv, takt, nenner, taktartSetzen, akzente, akzentWechseln, zwischen, zwischenWechseln,
+    unter, setUnter, klang, setKlang, klangProbe, laut, setLaut, trainer, setTrainer, swing, setSwing,
   } = useMetronom();
+  const teile = teileJeSchlag(takt, nenner, unter, swing);
   const zweiVier = zweiVierMoeglich(takt, nenner), swingGeht = swingMoeglich(takt, nenner);
   const taps = useRef<number[]>([]);
   function tippen() {
@@ -33,6 +49,14 @@ export function Metronom() {
     if (n) setzen(n);
     setEingabe(null);
   }
+  // Zähler frei eintippen (D-09), wie das Tempo: übernommen beim Verlassen oder mit Enter.
+  const [zaehlerText, setZaehlerText] = useState<string | null>(null);
+  function zaehlerUebernehmen() {
+    const z = zaehlerAusText(zaehlerText ?? '');
+    if (z) taktartSetzen(z, nenner);
+    setZaehlerText(null);
+  }
+  const eigene = !istUeblich(takt, nenner);
 
   return (
     <div className="metronom space-y-5">
@@ -49,12 +73,27 @@ export function Metronom() {
         </div>
       </div>
 
-      <div className="schlaege" role="group" aria-label="Schläge im Takt — antippen: betont, normal, stumm">
+      {/* Je Schlag der große Punkt, darunter seine Zwischenklicks (D-09) —
+          jeder Klick einzeln: betont, normal, leise, stumm. Die Zeile der
+          kleinen Punkte ist immer da, damit nichts springt. */}
+      <div className="schlaege" role="group" aria-label="Klicks im Takt — antippen: betont, normal, leise, stumm">
         {akzente.map((a, i) => (
-          <button key={i} type="button" onClick={() => akzentWechseln(i)} className={`schlag schlag-${a} ${aktiv?.schlag === i ? (aktiv.sub === 0 ? 'an' : 'halb') : ''}`}
-            aria-label={`Schlag ${i + 1}: ${a}`}>
-            <span>{i + 1}</span>
-          </button>
+          <div key={i} className="schlag-spalte">
+            <button type="button" onClick={() => akzentWechseln(i)} className={`schlag schlag-${a} ${aktiv?.schlag === i ? (aktiv.sub === 0 ? 'an' : 'halb') : ''}`}
+              aria-label={`Schlag ${i + 1}: ${AKZENT_NAME[a]}`}>
+              <span>{i + 1}</span>
+            </button>
+            <div className="schlag-teile">
+              {Array.from({ length: teile - 1 }, (_, j) => {
+                const sub = j + 1, za = zwischenAkzent(zwischen, i, sub, a);
+                return (
+                  <button key={sub} type="button" onClick={() => zwischenWechseln(i, sub)}
+                    className={`teil teil-${za} ${aktiv?.schlag === i && aktiv.sub === sub ? 'an' : ''}`}
+                    aria-label={`Schlag ${i + 1}, Zwischenklick ${sub}: ${AKZENT_NAME[za]}`} />
+                );
+              })}
+            </div>
+          </div>
         ))}
       </div>
 
@@ -85,13 +124,19 @@ export function Metronom() {
         <div className="taktart-bruch" role="group" aria-label={`Taktart ${taktartText(takt, nenner)}`}>
           <div className="taktart-zeile">
             <button className="rund-knopf klein" type="button" onClick={() => taktartSetzen(takt - 1, nenner)} disabled={takt <= ZAEHLER_MIN} aria-label="Ein Schlag weniger je Takt">−</button>
-            <span className="taktart-zahl" aria-live="polite">{takt}</span>
+            {zaehlerText !== null ? (
+              <input className="taktart-zahl tempo-eingabe" autoFocus inputMode="numeric" value={zaehlerText} aria-label={`Schläge je Takt eingeben, ${ZAEHLER_MIN} bis ${ZAEHLER_MAX}`}
+                onChange={(e) => setZaehlerText(e.target.value.replace(/\D/g, '').slice(0, 2))} onFocus={(e) => e.target.select()}
+                onBlur={zaehlerUebernehmen} onKeyDown={(e) => { if (e.key === 'Enter') zaehlerUebernehmen(); if (e.key === 'Escape') setZaehlerText(null); }} />
+            ) : (
+              <button type="button" className="taktart-zahl" onClick={() => setZaehlerText(String(takt))} aria-label={`${takt} Schläge je Takt, antippen zum Eingeben`}>{takt}</button>
+            )}
             <button className="rund-knopf klein" type="button" onClick={() => taktartSetzen(takt + 1, nenner)} disabled={takt >= ZAEHLER_MAX} aria-label="Ein Schlag mehr je Takt">+</button>
           </div>
           <span className="taktart-strich" aria-hidden="true" />
           <div className="taktart-zeile">
             <button className="rund-knopf klein" type="button" onClick={() => taktartSetzen(takt, nennerSchritt(nenner, -1))} disabled={nenner === NENNER[0]} aria-label="Längerer Notenwert je Schlag">−</button>
-            <span className="taktart-zahl" aria-live="polite">{nenner}</span>
+            <span className="taktart-zahl" aria-live="polite" title={NENNER_NAME[nenner]}>{nenner}</span>
             <button className="rund-knopf klein" type="button" onClick={() => taktartSetzen(takt, nennerSchritt(nenner, 1))} disabled={nenner === NENNER[NENNER.length - 1]} aria-label="Kürzerer Notenwert je Schlag">+</button>
           </div>
         </div>
@@ -101,11 +146,16 @@ export function Metronom() {
               {taktartText(z, n)}
             </button>
           ))}
+          {/* Eigene Taktart (D-09): steht die aktuelle nicht in der Schnellwahl, zeigt der Knopf sie; antippen = Zähler eintippen. */}
+          <button type="button" className="taktart-chip eigen" aria-pressed={eigene} onClick={() => setZaehlerText(String(takt))}
+            aria-label={eigene ? `Eigene Taktart ${taktartText(takt, nenner)}, antippen zum Ändern` : 'Eigene Taktart eintippen'}>
+            {eigene ? `Eigene: ${taktartText(takt, nenner)}` : 'Eigene…'}
+          </button>
         </div>
       </div>
       <p className="gedaempft -mt-3 text-center text-xs">
         Das Tempo gilt je {schlagName(takt, nenner)}: {schlaegeJeTakt(takt, nenner)} {schlaegeJeTakt(takt, nenner) === 1 ? 'Schlag' : 'Schläge'} je Takt
-        {schlaegeJeTakt(takt, nenner) !== takt ? `, je ${takt / schlaegeJeTakt(takt, nenner)} ${schlagName(takt, nenner).includes('Viertel') ? 'Achtel' : 'Sechzehntel'}` : ''}.
+        {schlaegeJeTakt(takt, nenner) !== takt ? `, je ${takt / schlaegeJeTakt(takt, nenner)} ${NENNER_NAME[nenner]}` : ''}.
       </p>
 
       <div className="segment" role="group" aria-label="Unterteilung">
@@ -139,14 +189,19 @@ export function Metronom() {
           {!zweiVier && !swingGeht ? 'In dieser Taktart gibt es weder „2 und 4“ noch Swing-Achtel.'
             : !zweiVier ? '„Nur 2 und 4“ gibt es bei einfachen Taktarten mit gerader Schlagzahl ab vier (4/4, 6/4 …).'
               : !swingGeht ? 'Swing-Achtel gibt es nicht in zusammengesetzten Takten.'
-                : 'Hörbare Achtel ersetzen die Unterteilung. Ein stummer Schlag schweigt samt Achtel.'}
+                : 'Hörbare Achtel ersetzen die Unterteilung; jedes „und“ lässt sich oben eigens einstellen.'}
         </p>
       </div>
 
       <details className="space-y-3">
         <summary className="cursor-pointer text-sm font-semibold">Klang, Lautstärke, Lautsprecher, Hintergrund, Tempo-Trainer</summary>
-        <div className="segment mt-3" role="group" aria-label="Klang">
-          {KLAENGE.map((k) => <button key={k.k} type="button" aria-pressed={klang === k.k} onClick={() => setKlang(k.k)}>{k.name}</button>)}
+        {/* Klang (D-09): antippen wählt und spielt ihn kurz an (eins und zwei und), solange das Metronom steht. */}
+        <div className="klang-wahl mt-3" role="group" aria-label="Klang">
+          {KLAENGE.map((k) => (
+            <button key={k.k} type="button" className="klang-chip" aria-pressed={klang === k.k} onClick={() => { setKlang(k.k); klangProbe(k.k); }}>
+              <span className="block font-semibold">{k.name}</span><span className="block text-[0.7rem]">{k.text}</span>
+            </button>
+          ))}
         </div>
         <label className="flex items-center gap-3 text-sm">Lautstärke
           <input className="regler flex-1" type="range" min={0} max={1} step={0.05} value={laut} onChange={(e) => setLaut(Number(e.target.value))} />
@@ -168,7 +223,10 @@ export function Metronom() {
             <input className="feld feld-zahl mx-1 text-center" inputMode="numeric" value={trainer.ziel} onChange={(e) => setTrainer({ ...trainer, ziel: Number(e.target.value.replace(/\D/g, '')) || 120 })} aria-label="Zieltempo" />
           </p>
         </div>
-        <p className="gedaempft text-xs">Schlag-Punkte antippen: betont → normal → stumm. Der Bildschirm bleibt an, solange das Metronom läuft.</p>
+        <p className="gedaempft text-xs">
+          Punkte antippen: betont → normal → leise → stumm — die großen sind die Schläge, die kleinen darunter die Zwischenklicks
+          (Unterteilung oder hörbare Achtel). Der Bildschirm bleibt an, solange das Metronom läuft.
+        </p>
       </details>
     </div>
   );

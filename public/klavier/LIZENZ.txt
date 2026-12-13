@@ -1,0 +1,7 @@
+Klavier: Salamander Grand Piano V3 von Alexander Holm
+https://archive.org/details/SalamanderGrandPianoV3
+Lizenz: Creative Commons Namensnennung 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/
+Fassung von @tonejs/piano (https://github.com/tambien/Piano), Anschlag v9.
+Geändert für CheatSheet (scripts/klavier-samples.mjs): Stille vor dem Anschlag entfernt,
+Lautstärke angeglichen, gekürzt und ausgeblendet, als MP3 64k neu kodiert.
+Dateiname = MIDI-Nummer der Taste (60 = C4, A4 = 440 Hz).

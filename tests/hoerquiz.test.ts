@@ -164,6 +164,6 @@ describe('Gespeicherte Stufe', () => {
   it('Lesen rettet Gültiges, ersetzt Kaputtes', () => {
     expect(hoerEinstellungLesen(null)).toEqual(HOER_STANDARD);
     expect(hoerEinstellungLesen({ intervalle: { stufe: 2, richtung: 'quer' }, dreiklaenge: { stufe: 2 }, septakkorde: { stufe: 7 } }))
-      .toEqual({ intervalle: { stufe: 2, richtung: 'auf' }, dreiklaenge: { stufe: 2 }, septakkorde: { stufe: 1 } });
+      .toEqual({ intervalle: { stufe: 2, richtung: 'auf' }, dreiklaenge: { stufe: 2 }, septakkorde: { stufe: 1 }, akkordfolgen: { stufe: 1 } });
   });
 });

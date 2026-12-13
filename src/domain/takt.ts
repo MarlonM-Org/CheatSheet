@@ -6,16 +6,24 @@
 
 import type { Akzent } from './einstellungen';
 
-export const NENNER = [2, 4, 8, 16] as const;
+// Eigene Taktarten (Wunsch Marlon 2026-12-12): oben frei von 1 bis 64
+// („11/8, 34/16 — absurde Zahlen“), unten jeder Notenwert von der Ganzen bis
+// zur Zweiunddreißigstel.
+export const NENNER = [1, 2, 4, 8, 16, 32] as const;
 export type Nenner = (typeof NENNER)[number];
 export const NENNER_STANDARD: Nenner = 4;
 export const ZAEHLER_MIN = 1;
-export const ZAEHLER_MAX = 16;
+export const ZAEHLER_MAX = 64;
 
-export const NENNER_NAME: Record<Nenner, string> = { 2: 'Halbe', 4: 'Viertel', 8: 'Achtel', 16: 'Sechzehntel' };
+export const NENNER_NAME: Record<Nenner, string> = {
+  1: 'Ganze', 2: 'Halbe', 4: 'Viertel', 8: 'Achtel', 16: 'Sechzehntel', 32: 'Zweiunddreißigstel',
+};
+export const NENNER_KURZ: Record<Nenner, string> = { 1: 'Ganze', 2: 'Halbe', 4: '4tel', 8: '8tel', 16: '16tel', 32: '32stel' };
 
 // Häufige Taktarten als Schnellwahl.
 export const TAKTARTEN: readonly [number, Nenner][] = [[4, 4], [3, 4], [6, 8], [2, 4]];
+// Steht die Taktart nicht in der Schnellwahl, ist es eine eigene (sie bekommt dort einen eigenen Knopf).
+export const istUeblich = (zaehler: number, nenner: Nenner) => TAKTARTEN.some(([z, n]) => z === zaehler && n === nenner);
 
 export const istNenner = (v: unknown): v is Nenner => NENNER.includes(v as Nenner);
 export const nennerPruefen = (v: unknown): Nenner => (istNenner(v) ? v : NENNER_STANDARD);
@@ -23,6 +31,21 @@ export const zaehlerPruefen = (v: unknown): number =>
   Number.isInteger(v) && (v as number) >= ZAEHLER_MIN && (v as number) <= ZAEHLER_MAX ? (v as number) : 4;
 
 export const taktartText = (zaehler: number, nenner: Nenner) => `${zaehler}/${nenner}`;
+
+// Eingetippter Zähler (Freifeld): nur Ziffern zählen, begrenzt auf 1…64;
+// leer oder 0 → null (nichts übernehmen).
+export function zaehlerAusText(text: string): number | null {
+  const n = Number(text.replace(/\D/g, ''));
+  if (!n) return null;
+  return Math.min(ZAEHLER_MAX, Math.max(ZAEHLER_MIN, n));
+}
+
+// Gibt es die Taktart in Noten (Einspielen, Schreiben)? Das Notenblatt
+// rechnet in Sechzehnteln: ein Takt muss eine ganze Zahl davon lang sein —
+// 32tel-Takte also nur mit geradem Zähler (34/32 ja, 11/32 nein). Das
+// Metronom kann alles.
+export const taktartInNoten = (zaehler: number, nenner: Nenner): boolean =>
+  Number.isInteger(zaehler) && zaehler >= ZAEHLER_MIN && zaehler <= ZAEHLER_MAX && istNenner(nenner) && Number.isInteger((zaehler * 16) / nenner);
 
 // Zusammengesetzte Takte (6/8, 9/8, 12/8 — Achtel oder kürzer in Dreiergruppen)
 // betonen jede Gruppe; sonst nur die Eins.
@@ -52,8 +75,8 @@ export const schlaegeJeTakt = (zaehler: number, nenner: Nenner) => zaehler / ein
 
 // Der Notenwert eines Schlags, für „♩. = 120“ in Worten.
 export function schlagName(zaehler: number, nenner: Nenner): string {
-  const z = istZusammengesetzt(zaehler, nenner);
-  return nenner === 2 ? 'Halbe' : nenner === 4 ? 'Viertel' : nenner === 8 ? (z ? 'punktierte Viertel' : 'Achtel') : z ? 'punktierte Achtel' : 'Sechzehntel';
+  if (!istZusammengesetzt(zaehler, nenner)) return NENNER_NAME[nenner];
+  return nenner === 8 ? 'punktierte Viertel' : nenner === 16 ? 'punktierte Achtel' : 'punktierte Sechzehntel';
 }
 
 // Unterteilung: Klicks je Einheit, benannt nach dem Notenwert, der dabei
@@ -75,9 +98,16 @@ const ACHTEL: Unterteilung[] = [
 const SECHZEHNTEL: Unterteilung[] = [
   { n: 1, zeichen: '♬', name: 'Sechzehntel', kurz: '16tel' }, { n: 2, zeichen: '♬♬', name: 'Zweiunddreißigstel', kurz: '32stel' },
 ];
+const GANZE: Unterteilung[] = [
+  { n: 1, zeichen: '𝅝', name: 'Ganze', kurz: 'Ganze' }, { n: 2, zeichen: '𝅗𝅥', name: 'Halbe', kurz: 'Halbe' },
+  { n: 3, zeichen: '𝅗𝅥³', name: 'Triolen', kurz: 'Triole' }, { n: 4, zeichen: '♩', name: 'Viertel', kurz: '4tel' },
+];
+const ZWEIUNDDREISSIGSTEL: Unterteilung[] = [
+  { n: 1, zeichen: '♬', name: 'Zweiunddreißigstel', kurz: '32stel' }, { n: 2, zeichen: '♬♬', name: 'Vierundsechzigstel', kurz: '64stel' },
+];
 export function unterteilungen(zaehler: number, nenner: Nenner): Unterteilung[] {
   void zaehler;
-  return nenner === 2 ? HALBE : nenner === 4 ? VIERTEL : nenner === 8 ? ACHTEL : SECHZEHNTEL;
+  return nenner === 1 ? GANZE : nenner === 2 ? HALBE : nenner === 4 ? VIERTEL : nenner === 8 ? ACHTEL : nenner === 16 ? SECHZEHNTEL : ZWEIUNDDREISSIGSTEL;
 }
 export function unterPruefen(zaehler: number, nenner: Nenner, unter: number): number {
   const liste = unterteilungen(zaehler, nenner);

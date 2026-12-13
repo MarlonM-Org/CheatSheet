@@ -11,7 +11,7 @@
 
 import { TONARTEN, type Gelesen, type Note, type Schluessel, type Stimme, type Takt, type Tonart } from './notation';
 import { BLATT } from './notensatz';
-import { einheitenJeSchlag, istNenner, type Nenner } from './takt';
+import { einheitenJeSchlag, istNenner, taktartInNoten, type Nenner } from './takt';
 
 // ── XML ──
 
@@ -392,7 +392,7 @@ export function musicXmlLesen(quelle: string): Umwandlung {
   const hinweise: string[] = [];
   const ta = kopf.taktart;
   let zaehler = 4, nenner: Nenner = 4;
-  if (ta && istNenner(ta.nenner) && Number.isInteger(ta.zaehler) && ta.zaehler >= 1 && ta.zaehler <= 16) {
+  if (ta && istNenner(ta.nenner) && taktartInNoten(ta.zaehler, ta.nenner)) {
     zaehler = ta.zaehler; nenner = ta.nenner;
     if (ta.summe) hinweise.push(`Zusammengesetzte Taktart als ${zaehler}/${nenner} geschrieben.`);
   } else hinweise.push(ta ? `Die Taktart ${ta.zaehler}/${ta.nenner} kennt das Notenblatt nicht — 4/4 angenommen.` : 'Keine Taktart in der Datei — 4/4 angenommen.');

@@ -42,9 +42,13 @@ import { STIFT_STANDARD, type StiftEinstellung } from './stift';
 import { NENNER_STANDARD, type Nenner } from './takt';
 import { STIMMUNGEN, type Stimmung } from './ueben';
 
-export const METRONOM_KLAENGE = ['holz', 'klick', 'glocke'] as const;
+// Klänge des Metronoms (D-09): die ersten drei von Anfang an, dazu typische
+// Studio-Klicks (Wunsch Marlon 2026-12-12: „wie in den DAWs“).
+export const METRONOM_KLAENGE = ['holz', 'klick', 'glocke', 'piep', 'tick', 'stick', 'kuhglocke', 'drums'] as const;
 export type MetronomKlang = (typeof METRONOM_KLAENGE)[number];
-export type Akzent = 'betont' | 'normal' | 'stumm';
+export const istMetronomKlang = (v: unknown): v is MetronomKlang => METRONOM_KLAENGE.includes(v as MetronomKlang);
+// Vier Stufen je Klick (D-09): betont, normal, leise (wie ein Zwischenklick), stumm.
+export type Akzent = 'betont' | 'normal' | 'leise' | 'stumm';
 export interface Trainer { an: boolean; schritt: number; takte: number; ziel: number }
 export interface Tonumfang { von: number; bis: number; stamm: boolean }
 export interface OhrEinstellung { stufe: StufenId; grundton: number; bpm: number; wechseln: boolean }

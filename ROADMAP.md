@@ -155,6 +155,12 @@ oder iPad. Vorher auf jedem Gerät eine Sicherung erstellen.
   - ▶ Vorspielen und „▶ Ab hier“ starten nach dem Tipp, Ton auch als Home-Bildschirm-App und bei Stumm-Schalter (iOS behandelt Web Audio wie Medien).
   - Lautstärke wie das Metronom, gebundene Noten verschmelzen, Pausen still, grüne Note läuft mit, Stimmung/Kammerton stimmen (in B klingt c als B♭).
   - App-Wechsel oder Dialog schließen während des Vorspielens: Ton stoppt, kein hängender Kontext, nächster Start geht.
+- G-04 (Klang, 2026-12-12) · Klavier aus Aufnahmen statt erzeugt: Salamander Grand Piano V3 (Alexander Holm, CC BY 3.0), je kleine Terz eine Taste A0–C8 in `public/klavier/` (1,5 MB, Vorab-Cache, aufbereitet von `scripts/klavier-samples.mjs`), dazwischen umgestimmt (`klavierklang.ts` getestet). Alles über einen Bus mit etwas Raum und Begrenzer (`klavierBus`). Wunsch Marlon: „synthetisch und eklig“, tiefe Akkorde „beißen sich“ — Ursache war Übersteuern (je Ton zwei volle Oszillatoren, tiefe Töne angehoben: Akkorde bis 2,4-fach über Vollaussteuerung, offline in Chromium gemessen; neu höchstens 0,8). Fehlt eine Aufnahme (allererstes Laden), klingt der erzeugte Ton, jetzt ohne Übersteuern. Bass der Begleitung etwas leiser (Begrenzer hebt ihn an). Nur im Browser gerendert, nie auf dem Gerät.
+  - Ohr-Trainer, Hör-Übungen (Dreiklänge, Septakkorde in tiefer Lage), Notenblatt, Griffe, Jam-Karte: klingt es nach Klavier, nichts verzerrt? Lautstärke wie vorher?
+  - Allererstes Öffnen ohne Netz und frisch installiert: kurze Verzögerung beim ersten Ton, dann Klavier; kein Absturz bei wenig Speicher (je Taste ~1 MB dekodiert).
+  - Begleitung: Verhältnis Bass/Klavier/Klick; Ohr-Trainer: Nachhall stört die Erkennung der Antwort nicht.
+- D-09 · Eigene Taktart (oben 1–64, unten Ganze bis 32stel), acht Klick-Klänge, Akzent je Klick (auch jedes „und“) · `takt.ts`, `swing.ts`, `taktgeber.ts` und die Klänge getestet, im Browser (iPhone-Größe, 360 px) durchgeklickt: Widget, volles Metronom, Einspielen. Wie die Klänge auf dem Gerät klingen, zeigt nur das Gerät. Prüfen: Checkliste in D-09.
+- I-10 (Akkordfolgen, 2026-12-12) · Hör-Übung „Akkordfolgen“: vier Akkorde in C-Dur, der erste ist C, die drei danach als Stufe tippen · `akkordfolgen.ts` (Folgen, Stimmführung, Klänge) und die Wertung in `hoerquiz.ts` getestet, im Browser (390/360/320 px) alle drei Stufen durchgeklickt. Klang nur im Browser, nie auf dem Gerät. Prüfen: Checkliste in I-10.
 - Komponieren am gespeicherten Stück (G-01, `08f426e`, nicht in `main`) · Knopf in der Betrachter-Leiste und im Stück-Blatt nur bei Stücken mit `notation`; `abcLesen` Round-trip und `ueberzaehlig` getestet.
   - Ein eingesungenes Stück mit Stellen und Anmerkungen öffnen → Noten ändern → Speichern: PDF und Titel neu, Stellen/Anmerkungen/Lesezeichen bleiben auf ihrer Seite.
   - Takte löschen, bis eine Seite wegfällt: überzählige Stellen verfallen, Sicherung laden bringt sie nicht zurück (Grabsteine).
@@ -223,7 +229,7 @@ oder iPad. Vorher auf jedem Gerät eine Sicherung erstellen.
 - G-13 · Noten als Untertitel für Videos · Vision, erst nach G-12; Entscheidung offen, ob „Aufnahme mit mitlaufenden Noten“ in die App gehört.
 - I-01 · Ohr-Trainer · erste Fassung im Browser gebaut (2026-11-16), nie auf dem Gerät.
 - I-02, I-03, I-05, I-06 · Lernpfad, Song-Liste, Impro-Feedback, Mitspielen nach Gehör · Vision. I-04 (Begleitung aus Akkorden) seit 2026-11-19 gebaut, s. o.
-- I-07…I-09 · Skill-Kartei, Hör-Übungen per Antippen, „Heute“-Einheit · im Bau (2026-11-16). I-10 · Vision.
+- I-07…I-09 · Skill-Kartei, Hör-Übungen per Antippen, „Heute“-Einheit · im Bau (2026-11-16). I-10 · Vision (Akkordfolgen hören umgesetzt 2026-12-12, zu prüfen).
 - I-11…I-20 · Werkzeuge (Spickzettel, Transponieren, Griffe, Etüden, Spielhilfe, Licks, Swing-Metronom, Drone, Jam-Karte, Aufnahme-Tagebuch) · erste Fassung im Browser gebaut (2026-11-16), nie auf dem Gerät. Das Tagebuch liegt seit 2026-11-19 über der Bibliothek (oben, „zu prüfen“).
 - I-20 (Rest) · „Ein neues Stück aufnehmen“ (ohne vorhandene Noten) · geprüft, nicht gebaut: Ein Stück ohne PDF passt nicht in die Regel „genau eine PDF“ und nicht in `.uebe` v1. Optionen A–D in I-20, Empfehlung A (erzeugte Titelseite); Entscheidung Marlon.
 - H-01 (Rest), H-02…H-05 · Sicherung ohne PDFs, Ordner am Rechner, OneDrive/Drive/iCloud · Entscheidung zum Leitbild („kein Login“) offen.
@@ -751,6 +757,56 @@ Geräte-Erkennung (2026-11-19): WebKit `MediaDevices.cpp`
 ## D — Metronom
 
 *(D-01…D-07 erledigt, siehe unten.)*
+
+### D-09 · Eigene Taktart, Klick-Klänge, Akzent je Klick — umgesetzt 2026-12-12, zu prüfen
+
+Wunsch Marlon (2026-12-12): „Bei Metronom und überall, wo Taktarten
+vorkommen, eine Custom-Option … oben und unten die Zahlen selber definieren,
+11 Achtel, 34 Sechzehntel … oben Freifeld und unten ganze, halbe, Viertel,
+Achtel, Sechzehntel, 32.“ Und: „den Klick-Sound vom Metronom einstellen …
+typische Click-Sounds von DAWs, Ableton, Logic, Pro Tools … pro Achtel, wo
+man einen Akzent haben möchte.“
+
+**Gebaut:**
+- *Eigene Taktart.* Zähler 1–64 (`ZAEHLER_MAX`), Nenner 1, 2, 4, 8, 16, 32
+  (`NENNER`). Im vollen Metronom: Zähler antippen und eintippen (wie das
+  Tempo), Nenner mit −/+ bis zur Ganzen und zur 32stel; in der Schnellwahl
+  ein Knopf „Eigene…“, der eine eigene Taktart zeigt („Eigene: 11/8“). Im
+  Widget klappt „Eigene…“ ein Feld auf (Schläge frei, Notenwert als Knöpfe,
+  „Übernehmen“); unten angedockt klappt es nach oben auf.
+- *Überall, wo Taktarten vorkommen:* Einspielen/Schreiben hat dasselbe Feld,
+  beschränkt auf das, was das Notenblatt setzen kann (`taktartInNoten`: der
+  Takt muss in Sechzehnteln aufgehen — 34/32 ja, 11/32 nein). Startet das
+  Metronom in einer Taktart, die das Blatt nicht kann, beginnt das Blatt in
+  4/4. MusicXML-Import nimmt jetzt alles, was das Blatt kann (vorher höchstens
+  16 Schläge). Die Erkennung rundet nur auf Einteilungen, die im Takt
+  aufgehen (7/16 nicht in Achteln).
+- *Klänge:* Holzblock, Klick, Glocke wie bisher, dazu Piep (Sinus, à la Pro
+  Tools), Tick (kurz, digital, à la Ableton), Sticks (Rimshot, à la Logic),
+  Kuhglocke (wie vom Drumcomputer), Drums (Kick auf der Eins, sonst Hi-Hat).
+  Alle selbst erzeugt, keine Aufnahmen aus den DAWs; auf gleiche Lautheit
+  gebracht (erste 30 ms gemessen), keine Spitze über 1. Antippen spielt den
+  Klang kurz an (eins und zwei und), solange das Metronom steht.
+- *Akzent je Klick:* vier Stufen — betont, normal, leise, stumm. Die großen
+  Punkte sind die Schläge, darunter je Zwischenklick (Unterteilung oder
+  hörbare Achtel) ein kleiner Punkt, einzeln einstellbar. Ein stummer Schlag
+  schweigt samt Zwischenklicks, außer einer ist eigens eingestellt — so
+  klickt etwa nur das „und“. Neue Teilung: das „und“ bleibt das „und“
+  (`zwischenUmrechnen`). „Nur 2 und 4“ schweigt weiter den ganzen Schlag.
+- Nebenbei: Escape im Einspielen-Dialog schloss die Bibliothek dahinter mit.
+
+**Prüfen (auf dem Gerät):**
+- [ ] 11/8 und 34/16 eintippen: klickt es so, wie es soll? Stimmen „je Achtel“
+      und die Tempo-Anzeige?
+- [ ] Klänge über Lautsprecher und Kopfhörer: hört man jeden im Ensemble,
+      ist keiner deutlich lauter oder leiser als die anderen? Piep, Tick und
+      Sticks: nah genug an dem, was du aus den DAWs kennst?
+- [ ] Achtel-Unterteilung, nur die „und“s klicken lassen (Schläge stumm,
+      kleine Punkte auf normal): läuft die Anzeige mit?
+- [ ] Widget unten angedockt und schwebend, breit und schmal: „Eigene…“
+      klappt ins Bild, die Tastatur deckt nichts Wichtiges zu?
+- [ ] Schreiben in 11/8, 5/4, 3/1 und 34/32: Palette, Pausen und Balken
+      sauber? Als Stück speichern und wieder öffnen.
 
 ### D-08 · Metronom im Hintergrund und mit anderen Apps — umgesetzt 2026-11-19, zu prüfen
 
@@ -2424,7 +2480,8 @@ Skill; „Üben“ öffnet den Ohr-Trainer auf dieser Stufe.
 Die App spielt, man tippt die Antwort (kein Mikrofon nötig): **Intervalle**
 (Auswahl je Stufe: erst Prime/Quinte/Oktave, dann Terzen, dann alle;
 aufwärts, abwärts, zusammen), **Dreiklänge** (Dur/Moll, dann +vermindert/
-übermäßig), **Septakkorde** (maj7/7/m7, dann +m7♭5/dim7). Runde = 10
+übermäßig), **Septakkorde** (maj7/7/m7, dann +m7♭5/dim7); seit 2026-12-12
+auch **Akkordfolgen** (I-10). Runde = 10
 Fragen, sofortige Rückmeldung (richtig / was es war), Nochmal anhören,
 Vergleich „so klingt deine Antwort“. Ergebnis einer Runde (Quote) geht an
 den passenden Skill (I-07). Klang aus `klavier.ts` (Akkorde: Töne
@@ -2601,7 +2658,46 @@ gespeichert; nichts läuft über.
 
 Tonleitern und Arpeggien per Mikrofon prüfen (Stimmgerät-Erkennung),
 Akkordfolgen hören (ii–V–I erkennen), Modi als Vamp hören und darüber
-spielen (braucht I-04).
+spielen (braucht I-04). **Akkordfolgen: umgesetzt 2026-12-12, zu prüfen**
+(unten); Klarinetten-Checks und Modi-Klang bleiben Vision.
+
+#### Akkordfolgen hören — umgesetzt 2026-12-12, zu prüfen
+
+Wunsch Marlon (2026-12-12): „Cool wäre ein Feature, mit dem man
+Akkordfunktionen raushören kann. Zum Beispiel, du kriegst 4 Akkorde in der
+Folge. Der erste ist C als Referenz und dann musst du die restlichen 3
+raushören.“
+
+**Gebaut:** eine vierte Hör-Übung **Akkordfolgen** (Lernen → Hör-Übungen →
+Akkordfolgen; auch aus der Skill-Kartei, Skill „Akkordfolgen hören“).
+- Die App spielt vier Dreiklänge in C-Dur (notiert, klingend je nach
+  Stimmung wie die anderen Hör-Übungen). Der erste ist immer C (I) als
+  Bezug, die drei danach tippt man als Stufe: I, ii, iii, IV, V, vi, vii°
+  (darunter klein der Akkord: C, Dm, Em, F, G, Am, B°).
+- Stufen: 1 = I, IV, V · 2 = dazu ii und vi · 3 = alle sieben. Sechs Folgen
+  je Runde, nie derselbe Akkord zweimal hintereinander, nie zweimal dieselbe
+  Folge nacheinander (`folgenErzeugen`, mit Startwert).
+- Klang wie am Klavier gespielt: Bass auf dem Grundton (E2–F3, die Basslinie
+  mit den kleinsten Sprüngen über die ganze Folge, höchstens eine große
+  Sexte), darüber drei Stimmen in enger Lage, die sich so wenig wie möglich
+  bewegen (C4 E4 G4 am Anfang). Der Platz, dessen Akkord gerade klingt, ist
+  oben umrandet.
+- Tippen füllt den nächsten freien Platz, ein Tipp auf einen Platz wählt ihn
+  neu. Nach dem dritten: richtig/falsch je Platz und die richtige Folge.
+  Dann zum Vergleich: eine Stufe antippen spielt erst C, dann sie; ein Platz
+  spielt seinen Akkord aus der Folge; „So klingt deine Folge“.
+- Ergebnis: Akkorde richtig, Quote, wie viele Folgen ganz richtig,
+  Verwechslungen. Die Quote zählt auf den Skill. Letzte Stufe in
+  `ueben:hoerquiz` (am Gerät).
+
+**Prüfen (auf dem Gerät):**
+- [ ] Klingt die Folge wie eine Kadenz am Klavier (Bass deutlich, nichts
+      verschmiert)? Tempo — 1,5 s je Akkord — passend?
+- [ ] Erst beim Tippen auf „▶ Los“ kommt Ton (iPhone), „Weiter“ spielt die
+      nächste Folge sofort.
+- [ ] Umrandung läuft mit dem Klang mit, auch in B (klingend einen Ganzton
+      tiefer).
+- [ ] Ist Stufe 1 machbar, Stufe 3 (iii, vii°) fordernd genug?
 
 ### I-11…I-20 · Werkzeuge fürs freie Spielen — Bau ab 2026-11-16
 

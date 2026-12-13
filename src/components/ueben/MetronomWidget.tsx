@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { TAKTARTEN, taktartText } from '@/domain/takt';
+import { istUeblich, TAKTARTEN, taktartText } from '@/domain/takt';
 import { gespeichert, speichern } from './klang';
 import { Metronom } from './Metronom';
 import { useMetronom } from './MetronomKontext';
 import { useSchiebbar } from './schiebbar';
+import { EigeneTaktart } from './TaktartWahl';
 import { useDialogFokus, useEscape } from './tasten';
 
 // Metronom als Widget (B-03): Start/Stopp, Tempo (antippen zum Eintippen),
@@ -26,17 +27,29 @@ export function MetronomWidget({ schliessen, voll, vollSetzen }: {
 }) {
   const { bpm, setBpm, laeuft, start, stopp, aktiv, takt, nenner, taktartSetzen, akzente } = useMetronom();
   const [eingabe, setEingabe] = useState<string | null>(null);
-  const [taktWahl, setTaktWahl] = useState(false);
+  // Kästchen zu, mit der Schnellwahl offen oder mit der eigenen Taktart (D-09).
+  const [taktWahlArt, setTaktWahlArtRoh] = useState<'zu' | 'liste' | 'eigen'>('zu');
+  // Unten angedockt reicht der Platz unter dem Knopf nicht (die Leiste liegt
+  // darüber): dann klappt das Kästchen nach oben auf.
+  const [nachOben, setNachOben] = useState(false);
+  const setTaktWahlArt = (art: 'zu' | 'liste' | 'eigen') => {
+    const knopf = taktHuelle.current?.getBoundingClientRect();
+    const boden = document.querySelector('nav.leiste')?.getBoundingClientRect().top ?? window.innerHeight;
+    if (art !== 'zu' && knopf) setNachOben(boden - knopf.bottom < (art === 'eigen' ? 300 : 150));
+    setTaktWahlArtRoh(art);
+  };
+  const taktWahl = taktWahlArt !== 'zu';
+  const setTaktWahl = (an: boolean) => setTaktWahlArt(an ? 'liste' : 'zu');
   const taktHuelle = useRef<HTMLDivElement>(null);
   // Das Kästchen schließt, sobald irgendwo anders getippt wird — der Tipp
   // selbst geht durch (kein Fang), damit nie zwei Aufklapper stehen.
   useEffect(() => {
     if (!taktWahl) return;
-    const zu = (e: PointerEvent) => { if (!taktHuelle.current?.contains(e.target as Node)) setTaktWahl(false); };
+    const zu = (e: PointerEvent) => { if (!taktHuelle.current?.contains(e.target as Node)) setTaktWahlArtRoh('zu'); };
     document.addEventListener('pointerdown', zu, true);
     return () => document.removeEventListener('pointerdown', zu, true);
   }, [taktWahl]);
-  const taktWahlZu = useCallback(() => setTaktWahl(false), []);
+  const taktWahlZu = useCallback(() => setTaktWahlArtRoh('zu'), []);
   useEscape(taktWahlZu, taktWahl);
   const [schmal, setSchmal] = useState(() => gespeichert('ueben:metronom-schmal', false));
   const schmalSetzen = (an: boolean) => { setSchmal(an); speichern('ueben:metronom-schmal', an); };
@@ -62,9 +75,9 @@ export function MetronomWidget({ schliessen, voll, vollSetzen }: {
     </button>
   );
   const punkte = (
-    <div className="metro-punkte" aria-hidden="true">
+    <div className={`metro-punkte ${akzente.length > 12 ? 'viele' : ''}`} aria-hidden="true">
       {akzente.map((a, i) => (
-        <i key={i} className={`${aktiv?.schlag === i && aktiv.sub === 0 ? 'an' : ''} ${a === 'betont' ? 'eins' : ''} ${a === 'stumm' ? 'stumm' : ''}`} />
+        <i key={i} className={`${aktiv?.schlag === i && aktiv.sub === 0 ? 'an' : ''} ${a === 'betont' ? 'eins' : ''} ${a === 'stumm' ? 'stumm' : a === 'leise' ? 'leise' : ''}`} />
       ))}
     </div>
   );
@@ -79,14 +92,22 @@ export function MetronomWidget({ schliessen, voll, vollSetzen }: {
         {taktLabel}
         {punkte}
       </button>
-      {taktWahl && (
-        <div className="metro-taktwahl" role="group" aria-label="Taktart wählen">
+      {taktWahlArt === 'liste' && (
+        <div className={`metro-taktwahl ${nachOben ? 'oben' : ''}`} role="group" aria-label="Taktart wählen">
           {TAKTARTEN.map(([z, n]) => (
             <button key={`${z}/${n}`} type="button" className="taktart-chip" aria-pressed={z === takt && n === nenner}
               onClick={() => { taktartSetzen(z, n); setTaktWahl(false); }}>
               {taktartText(z, n)}
             </button>
           ))}
+          <button type="button" className="taktart-chip eigen" aria-pressed={!istUeblich(takt, nenner)} onClick={() => setTaktWahlArt('eigen')}>
+            {istUeblich(takt, nenner) ? 'Eigene…' : `Eigene: ${taktartText(takt, nenner)}`}
+          </button>
+        </div>
+      )}
+      {taktWahlArt === 'eigen' && (
+        <div className={`metro-taktwahl eigen ${nachOben ? 'oben' : ''}`} role="group" aria-label="Eigene Taktart">
+          <EigeneTaktart zaehler={takt} nenner={nenner} uebernehmen={(z, n) => { taktartSetzen(z, n); setTaktWahl(false); }} />
         </div>
       )}
     </div>

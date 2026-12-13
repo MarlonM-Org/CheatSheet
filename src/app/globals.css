@@ -405,13 +405,20 @@ input.metro-zahl { width: 3ch; background: none; }
   background: var(--papier); border: 1px solid var(--linie-stark); box-shadow: 0 8px 20px rgb(0 0 0 / 14%), 0 20px 50px rgb(0 0 0 / 16%);
 }
 .metro-taktwahl .taktart-chip { min-height: 2.4rem; min-width: 3.4rem; padding: 0 0.5rem; }
+.metro-taktwahl.eigen { display: block; padding: 12px; }
+.metro-taktwahl.oben { top: auto; bottom: calc(100% + 6px); }
+.metro-taktwahl .taktart-eigen-nenner .taktart-chip { min-width: 0; }
 .metro-taktlabel {
   font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
   color: var(--leise); font-variant-numeric: tabular-nums;
 }
-.metro-punkte { display: flex; gap: 8px; }
+.metro-punkte { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; row-gap: 5px; max-width: 9.5rem; }
+/* Lange eigene Takte (D-09, bis 64 Schläge): kleinere Punkte, mehrere Reihen. */
+.metro-punkte.viele { gap: 4px; }
+.metro-punkte.viele i { width: 6px; height: 6px; }
 .metro-punkte i { width: 10px; height: 10px; border-radius: 50%; background: var(--flaeche2); border: 1px solid var(--linie-stark); }
 .metro-punkte i.stumm { opacity: 0.4; border-style: dashed; }
+.metro-punkte i.leise { background: var(--flaeche); border-color: var(--linie); }
 .metro-punkte i.an { border-color: transparent; background: var(--tinte); animation: metro-pop 0.18s ease-out; }
 .metro-punkte i.an.eins { background: var(--messing); }
 @keyframes metro-pop { 0% { transform: scale(1.45); } 100% { transform: scale(1); } }
@@ -437,8 +444,14 @@ input.metro-zahl { width: 3ch; background: none; }
 .metro-saeule .metro-takt { margin: 0; align-items: center; gap: 6px; padding: 4px 6px; }
 /* In der Säule links daneben (unter dem Knopf ragte es in die Leiste), 2 × 2. */
 .metro-saeule .metro-taktwahl { top: 0; right: calc(100% + 8px); grid-template-columns: repeat(2, auto); }
+.metro-saeule .metro-taktwahl.oben { top: auto; bottom: 0; }
+/* Links neben der schmalen Säule ist wenig Platz: das Feld etwas schmaler. */
+.metro-saeule .metro-taktwahl.eigen { padding: 10px; }
+.metro-saeule .taktart-eigen { min-width: 0; width: 14rem; }
 .metro-saeule .metro-punkte { flex-wrap: wrap; justify-content: center; gap: 5px; max-width: 80px; }
 .metro-saeule .metro-punkte i { width: 8px; height: 8px; }
+.metro-saeule .metro-punkte.viele { gap: 3px; }
+.metro-saeule .metro-punkte.viele i { width: 5px; height: 5px; }
 .metro-saeule .text-knopf { align-self: center; }
 
 /* Stimmgerät-Widget */
@@ -547,6 +560,26 @@ details[open] > summary::before { transform: rotate(90deg); }
 .schlag.an { background: var(--tinte); color: var(--papier); border-color: var(--tinte); transform: scale(1.12); }
 .schlag-betont.an { background: var(--messing); border-color: var(--messing); color: var(--messing-text); }
 .schlag.halb { border-color: var(--tinte); }
+/* Akzent je Klick (D-09): leise = dünner Rand auf Fläche; darunter die
+   Zwischenklicks als kleine Punkte — die Zeile ist immer da (nichts springt). */
+.schlag-leise { border-width: 1px; background: var(--flaeche); color: var(--leise); }
+.schlag-spalte { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
+.schlag-teile { display: flex; gap: 0.2rem; min-height: 1.5rem; }
+.teil {
+  width: 1.3rem; height: 1.5rem; border-radius: 999px; padding: 0; position: relative;
+  transition: transform 60ms;
+}
+/* Der sichtbare Punkt ist kleiner als die Tippfläche. */
+.teil::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 0.8rem; height: 0.8rem; translate: -50% -50%;
+  border-radius: 999px; border: 1.5px solid var(--linie-stark); background: var(--karte);
+}
+.teil-betont::after { border-color: var(--messing); background: var(--messing-hell); width: 1rem; height: 1rem; }
+.teil-normal::after { border-color: var(--tinte); }
+.teil-leise::after { border-width: 1px; background: var(--flaeche); }
+.teil-stumm::after { opacity: 0.4; border-style: dashed; }
+.teil.an::after { background: var(--tinte); border-color: var(--tinte); }
+.teil-betont.an::after { background: var(--messing); border-color: var(--messing); }
 .regler { width: 100%; accent-color: var(--messing); height: 2rem; }
 .rund-knopf {
   width: 3rem; height: 3rem; border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums;
@@ -577,6 +610,8 @@ details[open] > summary::before { transform: rotate(90deg); }
 .taktart-bruch { display: inline-flex; flex-direction: column; align-items: center; gap: 0.35rem; }
 .taktart-zeile { display: flex; align-items: center; gap: 0.55rem; }
 .taktart-zahl { min-width: 2.4ch; text-align: center; font-size: 2.1rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+button.taktart-zahl { background: none; color: inherit; padding: 0; }
+input.taktart-zahl.tempo-eingabe { width: 2.6ch; background: none; color: inherit; }
 .taktart-strich { width: 3rem; height: 2px; border-radius: 1px; background: var(--tinte); }
 .taktart-wahl { display: grid; grid-template-columns: repeat(2, minmax(3.6rem, 1fr)); gap: 6px; }
 .taktart-chip {
@@ -585,6 +620,34 @@ details[open] > summary::before { transform: rotate(90deg); }
 }
 .taktart-chip[aria-pressed="true"] { background: var(--flaeche2); color: var(--tinte); border-color: var(--messing); }
 .taktart-chip:active { background: var(--flaeche); }
+.taktart-chip:disabled { opacity: 0.4; cursor: not-allowed; }
+/* Eigene Taktart (D-09): eine ganze Zeile unter der Schnellwahl. */
+.taktart-chip.eigen { grid-column: 1 / -1; }
+.taktart-eigen { display: flex; flex-direction: column; gap: 10px; min-width: 15rem; }
+.taktart-popover .taktart-eigen { min-width: 0; }
+.taktart-eigen-zeile { display: flex; align-items: center; gap: 8px; }
+.taktart-eigen-name { flex: 1; font-size: 0.8rem; font-weight: 600; color: var(--gedaempft); }
+.feld.taktart-eigen-zahl { width: 3.6rem; text-align: center; font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; padding-left: 0; padding-right: 0; }
+.taktart-eigen-nenner { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.taktart-eigen-nenner .taktart-chip { min-height: 2.4rem; min-width: 0; }
+.taktart-eigen-fuss { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.taktart-eigen-vorschau { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.taktart-eigen > p { margin: 0; }
+/* Aufklapper an einer Taktart-Wahl (Einspielen): schwebt darunter, nichts rückt. */
+.taktart-huelle { position: relative; }
+.taktart-popover {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; width: min(17rem, calc(100vw - 2rem)); padding: 12px; border-radius: 10px;
+  background: var(--papier); border: 1px solid var(--linie-stark); box-shadow: 0 8px 20px rgb(0 0 0 / 14%), 0 20px 50px rgb(0 0 0 / 16%);
+}
+/* Klang-Wahl (D-09): Kacheln mit Name und kurzer Beschreibung. */
+.klang-wahl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+@media (min-width: 480px) { .klang-wahl { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.klang-chip {
+  min-height: 3rem; padding: 6px 8px; text-align: left; border: 1px solid var(--linie-stark); border-radius: 6px;
+  background: var(--papier); color: var(--gedaempft); line-height: 1.25;
+}
+.klang-chip[aria-pressed="true"] { background: var(--flaeche2); color: var(--tinte); border-color: var(--messing); }
+.klang-chip:active { background: var(--flaeche); }
 .rund-knopf.breit { width: auto; min-width: 4.25rem; padding: 0 0.9rem; }
 
 /* Kleiner Beschriftungs-Knopf (z. B. „♩ laden" in der Stellenleiste) */
@@ -1502,6 +1565,9 @@ ol.stichpunkte { list-style: decimal; }
 .einspiel-raster { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
 .einspiel-feld { display: flex; align-items: center; gap: 8px; }
 .einspiel-feld > span:first-child { font-size: 0.8rem; font-weight: 600; color: var(--gedaempft); white-space: nowrap; }
+/* Taktart mit „Eigene…“ (D-09): schmalere Knöpfe; reicht die Zeile nicht, rutscht die Wahl unter das Wort. */
+.einspiel-taktart { flex-wrap: wrap; }
+.einspiel-taktart .segment button { padding-inline: 0.6rem; }
 .einspiel-spur { display: block; width: 100%; height: 150px; border-radius: 6px; background: var(--flaeche); }
 .einspiel-spur.tippbar { cursor: crosshair; touch-action: pan-y; }
 /* Swing-Regler (G-12): ein Viertel, geteilt in lang und kurz; Striche bei 50 % und 67 %. */
@@ -1830,6 +1896,24 @@ ol.stichpunkte { list-style: decimal; }
 .hoer-aktionen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .hoer-aktionen .knopf { min-width: 0; padding: 0 0.5rem; font-size: 0.9rem; line-height: 1.15; text-align: center; white-space: normal; }
 .hoer-aktionen .breit { grid-column: 1 / -1; }
+/* Akkordfolgen (I-10): vier Plätze nebeneinander — der Bezug (C) fest, die
+   drei zu tippenden; „dran“ = der nächste Tipp landet hier, „klingt“ = der
+   Akkord ist gerade zu hören. Feste Höhe, nichts springt. */
+.folge-plaetze { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.folge-platz {
+  min-height: 3.6rem; padding: 4px; border: 1px solid var(--linie-stark); border-radius: 6px; background: var(--karte);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.15;
+  transition: box-shadow 80ms, background 80ms;
+}
+.folge-platz strong { font-size: 1.3rem; font-weight: 800; }
+.folge-platz small { font-size: 0.7rem; color: var(--gedaempft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.folge-platz.bezug { background: var(--flaeche2); border-style: dashed; }
+.folge-platz.dran { border-color: var(--messing); border-width: 2px; background: var(--messing-hell); }
+.folge-platz.richtig { background: var(--gut-hell); border-color: var(--gut); color: var(--gut); }
+.folge-platz.falsch { background: var(--warnung-hell); border-color: var(--warnung); color: var(--warnung); }
+.folge-platz.klingt { box-shadow: 0 0 0 3px var(--tinte); }
+.folge-antworten { grid-template-columns: repeat(var(--spalten, 4), minmax(0, 1fr)); }
+.folge-antworten button { font-size: 1.15rem; }
 .hoer-gruppe { display: flex; flex-wrap: wrap; gap: 6px; }
 .hoer-gruppe button { flex: 1 1 auto; min-height: 2.75rem; padding: 0 12px; border: 1px solid var(--linie-stark); border-radius: 6px; background: var(--karte); font-weight: 600; }
 .hoer-gruppe button[aria-pressed="true"] { border-color: var(--messing); background: var(--messing-hell); }

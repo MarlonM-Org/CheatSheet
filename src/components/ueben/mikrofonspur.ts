@@ -18,7 +18,7 @@ import { frequenzZuTon, grundfrequenz, type Stimmung } from '@/domain/ueben';
 import { mikrofonWunsch } from '@/domain/lautsprecher';
 import { schlagKlingt } from '@/domain/swing';
 import { klangPuffer, mikrofonOffen, useBeimVerlassen, wachHalten, type Klang as MetronomKlang } from './klang';
-import { klangSpielen, klingend } from './klavier';
+import { klangSpielen, klavierAbwarten, klavierBus, klingend } from './klavier';
 import { lautsprecherAn } from './lautsprecher';
 
 // Pegel, ab dem ein Fenster als Ton gilt (−50 dBFS): das rohe Mikrofon ohne
@@ -84,6 +84,9 @@ export function useMikrofonSpur() {
     const abmelden = mikrofonOffen();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: mikrofonWunsch(lautsprecherAn(), 'erkennen') });
+      // Die Klavier-Aufnahmen des Vorlaufs bereit (meist schon beim Öffnen geladen).
+      const vorlaufFrequenzen = (o.vorlauf?.klaenge ?? []).filter((k) => k.stimme !== 'bass').map((k) => klingend(k.midi, o.stimmung, o.kammerton));
+      await klavierAbwarten(vorlaufFrequenzen, 1500);
       const ctx = new AudioContext();
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 4096;
@@ -110,9 +113,7 @@ export function useMikrofonSpur() {
       if (o.klickWeiter) for (let n = 0; n < jeTakt * o.maxTakte; n++) if (schlagKlingt(r.zaehler, r.nenner, n % jeTakt, zweiVier)) klick(t0 + n * schlag, n % jeTakt === 0);
       // Vorlauf: die Takte davor aus dem Stück, im selben Kontext wie der Klick.
       if (o.vorlauf?.klaenge.length) {
-        const klavier = ctx.createGain();
-        klavier.gain.value = Math.max(0.05, o.metro.laut);
-        klavier.connect(ctx.destination);
+        const klavier = klavierBus(ctx, o.metro.laut);
         for (const k of o.vorlauf.klaenge) {
           const start = t0 + k.beginn;
           if (start >= beginn - 1e-3 && k.dauer > 0.01) klangSpielen(ctx, klavier, k, klingend(k.midi, o.stimmung, o.kammerton), Math.max(beginn, start));
